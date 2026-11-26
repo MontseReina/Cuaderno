@@ -103,6 +103,8 @@ export interface FilaDia {
   nausea: number | null
   deposicion: number | null | 'no' | 'sr'
   peso: number | null
+  /** 0.51.0 · Registro del día, para las filas de digestión, boca, piel y uñas. */
+  log?: DailyLog
 }
 
 export interface SupRow { nombre: string; previstas: number; dadas: number; noDadas: number; sr: number; pct: number | null }
@@ -303,6 +305,7 @@ export function buildInformeImohe(ws: string, data: DatosInforme, today = todayS
   let vomDias = 0, maxEp = 0, nau5 = 0, duras = 0, depSr = 0, run = 0, maxRun = 0, depDias = 0, noRet = false
   for (const f of filas) {
     const l = logOf(f.d)
+    f.log = l ?? undefined
     const ep = l?.extra?.vomits?.length ?? 0
     f.vomitos = ep
     f.noRetiene = !!l?.extra?.vomit_no_liquids

@@ -150,8 +150,9 @@ const SYMPTOMS = [
 	},
 	{
 		key: "piel",
-		label: "Piel seca, enrojecida o con heridas",
-		when: "siempre"
+		label: "Piel: lesiones",
+		when: "siempre",
+		help: "Leve: zona pequeña, no le molesta · Moderado: le molesta o se extiende · Intenso: herida abierta, mucho dolor o picor que no le deja dormir"
 	},
 	{
 		key: "cabello",
@@ -215,8 +216,8 @@ const SYMPTOMS = [
 	},
 	{
 		key: "distension",
-		label: "Plenitud o tripa hinchada",
-		when: "ciclo"
+		label: "Tripa hinchada (distensión abdominal)",
+		when: "siempre"
 	},
 	{
 		key: "estrenimiento",
@@ -433,26 +434,394 @@ const URINE_LABELS = [
 	"Ámbar",
 	"Marrón / rojizo"
 ];
+/** Color de las heces (0.51.0: muestras de color). Se mantienen las claves antiguas: normal = marrón, oscuro = negro, sangre = rojo. */
 const STOOL_COLORS = [
 	{
 		key: "normal",
-		label: "Normal"
+		label: "Marrón",
+		color: "#7a4a24"
 	},
 	{
-		key: "oscuro",
-		label: "Muy oscuro / negro"
+		key: "marron_claro",
+		label: "Marrón claro",
+		color: "#b07a45"
 	},
 	{
-		key: "sangre",
-		label: "Con sangre"
-	},
-	{
-		key: "palido",
-		label: "Pálido"
+		key: "amarillo",
+		label: "Amarillo",
+		color: "#d9b43c",
+		help: "Amarillo y grasiento o que flota: comentarlo (puede ser mala absorción de grasas)."
 	},
 	{
 		key: "verdoso",
-		label: "Verdoso"
+		label: "Verde",
+		color: "#5d7a33",
+		help: "Suele ser por tránsito rápido, verduras o hierro. Si dura varios días o va con diarrea, comentarlo."
+	},
+	{
+		key: "palido",
+		label: "Pálido / blanco",
+		color: "#e3dccb",
+		alerta: true,
+		help: "Heces muy claras, color masilla o arcilla: avisar al equipo hoy (hígado o vía biliar)."
+	},
+	{
+		key: "oscuro",
+		label: "Negro",
+		color: "#1d1a17",
+		alerta: true,
+		help: "Negro y pegajoso puede ser sangre digerida: llamar al equipo. El hierro, el carbón activo o el bismuto también lo oscurecen; si los toma, comentarlo igualmente."
+	},
+	{
+		key: "sangre",
+		label: "Rojo / con sangre",
+		color: "#b3261e",
+		alerta: true,
+		help: "Sangre roja en las heces o en el papel: avisar al equipo hoy (la remolacha también tiñe de rojo)."
+	}
+];
+/** Otros signos de las heces (0.51.0). */
+const STOOL_SIGNS = [
+	{
+		key: "mocos",
+		label: "Con mocos",
+		emoji: "💧"
+	},
+	{
+		key: "restos",
+		label: "Se reconocen restos de comida",
+		emoji: "🌽"
+	},
+	{
+		key: "flotan",
+		label: "Flotan",
+		emoji: "🛟"
+	},
+	{
+		key: "urgencia",
+		label: "De urgencia (no le da tiempo)",
+		emoji: "🏃"
+	},
+	{
+		key: "explosiva",
+		label: "Explosiva",
+		emoji: "💥"
+	},
+	{
+		key: "fuerza",
+		label: "Hace fuerza al hacer caca",
+		emoji: "😣"
+	}
+];
+/** Zonas de la tripa para señalar el dolor (0.51.0). Derecha e izquierda son las del niño. */
+const ABD_ZONES = [
+	{
+		key: "sup_der",
+		label: "Encima del ombligo, derecha"
+	},
+	{
+		key: "sup_izq",
+		label: "Encima del ombligo, izquierda"
+	},
+	{
+		key: "inf_der",
+		label: "Debajo del ombligo, derecha"
+	},
+	{
+		key: "inf_izq",
+		label: "Debajo del ombligo, izquierda"
+	},
+	{
+		key: "difuso",
+		label: "Difuso / toda la tripa"
+	}
+];
+/** Signos de la boca (0.51.0). `alerta` = sale en naranja en el parte. */
+const MOUTH_SIGNS = [
+	{
+		key: "llagas",
+		label: "Llagas",
+		emoji: "⚪",
+		alerta: true
+	},
+	{
+		key: "sangrado",
+		label: "Sangrado (encías, labios)",
+		emoji: "🩸",
+		alerta: true
+	},
+	{
+		key: "dolor_tragar",
+		label: "Dolor al tragar",
+		emoji: "😖",
+		alerta: true
+	},
+	{
+		key: "herpes",
+		label: "Herpes (calenturas)",
+		emoji: "🔴",
+		alerta: true
+	},
+	{
+		key: "boqueras",
+		label: "Boqueras",
+		emoji: "👄"
+	},
+	{
+		key: "lengua_blanca",
+		label: "Lengua con capa blanca",
+		emoji: "👅",
+		alerta: true
+	},
+	{
+		key: "lengua_pastosa",
+		label: "Lengua pastosa",
+		emoji: "👅"
+	},
+	{
+		key: "boca_pastosa",
+		label: "Boca pastosa / seca",
+		emoji: "🏜️"
+	},
+	{
+		key: "mal_aliento",
+		label: "Mal olor de aliento",
+		emoji: "💨"
+	},
+	{
+		key: "sabor",
+		label: "Le sabe mal la comida / sabor metálico",
+		emoji: "🥄"
+	},
+	{
+		key: "mocos",
+		label: "Mocos",
+		emoji: "🤧"
+	}
+];
+/** Signos de la piel (0.51.0). */
+const SKIN_SIGNS = [
+	{
+		key: "ronchas",
+		label: "Ronchas",
+		emoji: "🔴",
+		alerta: true
+	},
+	{
+		key: "enrojecida",
+		label: "Enrojecida",
+		emoji: "🟥"
+	},
+	{
+		key: "seca",
+		label: "Seca",
+		emoji: "🏜️"
+	},
+	{
+		key: "descamada",
+		label: "Descamada",
+		emoji: "🍂"
+	},
+	{
+		key: "heridas",
+		label: "Heridas o grietas",
+		emoji: "🩹",
+		alerta: true
+	},
+	{
+		key: "picor",
+		label: "Picor",
+		emoji: "🤏"
+	},
+	{
+		key: "granitos",
+		label: "Granitos",
+		emoji: "🔸"
+	},
+	{
+		key: "ampollas",
+		label: "Ampollas",
+		emoji: "🫧",
+		alerta: true
+	},
+	{
+		key: "manos_pies",
+		label: "Palmas o plantas rojas o doloridas",
+		emoji: "🖐️",
+		alerta: true
+	},
+	{
+		key: "culete",
+		label: "Culete irritado o escocido",
+		emoji: "🍑",
+		alerta: true
+	},
+	{
+		key: "moratones",
+		label: "Moratones o puntitos rojos",
+		emoji: "🟣",
+		alerta: true
+	},
+	{
+		key: "palidez",
+		label: "Más pálido de lo normal",
+		emoji: "🤍"
+	},
+	{
+		key: "amarillenta",
+		label: "Piel u ojos amarillentos",
+		emoji: "🟡",
+		alerta: true
+	}
+];
+/** Tripa hinchada en 5 niveles (0.51.0): del vientre plano a «como un balón». En síntomas cuenta 0·1·2·3·3. */
+const DISTENSION_LEVELS = [
+	"Plana",
+	"Un poco",
+	"Hinchada",
+	"Muy hinchada",
+	"Como un balón"
+];
+/** Otros signos de la digestión (0.51.0). */
+const DIGEST_SIGNS = [
+	{
+		key: "eructos",
+		label: "Eructos",
+		emoji: "😮‍💨"
+	},
+	{
+		key: "ardor",
+		label: "Ardor o reflujo (le sube la comida)",
+		emoji: "🔥"
+	},
+	{
+		key: "ruidos",
+		label: "Ruidos de tripa",
+		emoji: "🔊"
+	},
+	{
+		key: "retortijones",
+		label: "Retortijones",
+		emoji: "🌀"
+	},
+	{
+		key: "hipo",
+		label: "Hipo",
+		emoji: "🫨"
+	},
+	{
+		key: "lleno_pronto",
+		label: "Se llena enseguida",
+		emoji: "🎈"
+	}
+];
+/** Hambre del día (0.51.0). */
+const HUNGER_LEVELS = [
+	{
+		value: 0,
+		label: "Sin hambre",
+		emoji: "😶"
+	},
+	{
+		value: 1,
+		label: "Poca hambre",
+		emoji: "😕"
+	},
+	{
+		value: 2,
+		label: "Hambre normal",
+		emoji: "🙂"
+	},
+	{
+		value: 3,
+		label: "Mucha hambre",
+		emoji: "😋"
+	}
+];
+/** Por qué no se ha terminado una ingesta (0.51.0). */
+const LEFT_REASONS = [
+	{
+		key: "no_gusta",
+		label: "No le ha gustado",
+		emoji: "😖"
+	},
+	{
+		key: "nauseas",
+		label: "Náuseas",
+		emoji: "🤢"
+	},
+	{
+		key: "vomito",
+		label: "Ha vomitado",
+		emoji: "🤮"
+	},
+	{
+		key: "tripa",
+		label: "Tripa hinchada",
+		emoji: "🎈"
+	},
+	{
+		key: "se_cierra",
+		label: "Se le cierra el estómago",
+		emoji: "🔒"
+	},
+	{
+		key: "lleno",
+		label: "Se llena pronto",
+		emoji: "🍽️"
+	},
+	{
+		key: "sin_hambre",
+		label: "No tenía hambre",
+		emoji: "😶"
+	},
+	{
+		key: "boca",
+		label: "Le duele la boca o tragar",
+		emoji: "👄"
+	},
+	{
+		key: "sabor",
+		label: "Le sabe raro",
+		emoji: "🥄"
+	},
+	{
+		key: "cansancio",
+		label: "Cansado o con sueño",
+		emoji: "😴"
+	},
+	{
+		key: "animo",
+		label: "Triste o enfadado",
+		emoji: "😞"
+	},
+	{
+		key: "tiempo",
+		label: "No hubo tiempo (prueba, hospital…)",
+		emoji: "⏰"
+	}
+];
+/** Uñas (0.51.0). «Sin cambios» es la respuesta «no». */
+const NAIL_SIGNS = [
+	{
+		key: "quebradizas",
+		label: "Quebradizas",
+		emoji: "💔"
+	},
+	{
+		key: "manchas_blancas",
+		label: "Manchas blancas",
+		emoji: "⚪"
+	},
+	{
+		key: "lineas_horizontales",
+		label: "Líneas horizontales",
+		emoji: "〰️"
+	},
+	{
+		key: "lineas_verticales",
+		label: "Líneas verticales",
+		emoji: "⏸️"
 	}
 ];
 const LOCATIONS = [
@@ -2601,6 +2970,78 @@ function tareasALaHora(ahora) {
 	return out;
 }
 //#endregion
+//#region src/domain/digestion.ts
+const marcados = (items, v) => items.filter((x) => v?.[x.key]);
+const bajo = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+function resumenBoca(l) {
+	const m = marcados(MOUTH_SIGNS, l?.extra?.mouth);
+	return {
+		muc: l?.symptoms?.mucositis ?? 0,
+		signos: m.map((x) => bajo(x.label)),
+		alerta: m.some((x) => x.alerta)
+	};
+}
+function resumenPiel(l) {
+	const m = marcados(SKIN_SIGNS, l?.extra?.skin);
+	const otro = l?.extra?.skin_other?.trim();
+	return {
+		sev: l?.symptoms?.piel ?? 0,
+		signos: [...m.map((x) => bajo(x.label)), ...otro ? [otro] : []],
+		donde: l?.extra?.skin_where?.trim() || void 0,
+		alerta: m.some((x) => x.alerta)
+	};
+}
+/** null = no se miraron; [] = sin cambios. */
+function resumenUnas(l) {
+	const n = l?.extra?.nails;
+	const m = marcados(NAIL_SIGNS, n);
+	if (m.length) return m.map((x) => bajo(x.label));
+	return n?.sin_cambios ? [] : null;
+}
+function resumenHeces(l) {
+	const c = STOOL_COLORS.find((x) => x.key === l?.stool_color);
+	return {
+		color: c ? bajo(c.label) : void 0,
+		colorAlerta: !!c?.alerta,
+		senales: marcados(STOOL_SIGNS, l?.extra?.stool_signs).map((x) => bajo(x.label))
+	};
+}
+function resumenTripa(l) {
+	const d = l?.extra?.distension;
+	const nivel = d?.level ?? Math.min(3, l?.symptoms?.distension ?? 0);
+	return {
+		nivel,
+		nivelTxt: bajo(DISTENSION_LEVELS[nivel] ?? ""),
+		desde: d?.from || void 0,
+		zonas: (d?.zones ?? []).map((z) => ABD_ZONES.find((a) => a.key === z)?.label).filter((x) => !!x).map(bajo),
+		comidas: (d?.meals ?? []).map((m) => TOMAS.find((t) => t.key === m)?.label ?? m).map(bajo),
+		alimento: d?.food?.trim() || void 0,
+		digestion: marcados(DIGEST_SIGNS, l?.extra?.digest).map((x) => bajo(x.label))
+	};
+}
+function hambre(l) {
+	const h = l?.extra?.hunger;
+	return h == null ? null : {
+		v: h,
+		txt: bajo(HUNGER_LEVELS[h]?.label ?? "")
+	};
+}
+const FR = {
+	"0": "no",
+	"0.1": "casi nada",
+	"0.25": "¼",
+	"0.5": "media",
+	"0.75": "¾"
+};
+/** Ingestas que no se terminaron, con su motivo. */
+function motivosNoTermina(l) {
+	return (l?.meals ?? []).filter((m) => m.fraction != null && m.fraction < 1).map((m) => ({
+		toma: TOMAS.find((t) => t.key === m.slot)?.label ?? m.slot,
+		cuanto: FR[String(m.fraction)] ?? String(m.fraction),
+		motivos: [...(m.left_reasons ?? []).map((k) => LEFT_REASONS.find((r) => r.key === k)?.label ?? k).map(bajo), ...m.left_other?.trim() ? [m.left_other.trim()] : []]
+	}));
+}
+//#endregion
 //#region src/domain/deposiciones.ts
 /** Deposiciones con un tipo de Bristol por cada una (0.28.0, pedido de Montserrate: «ayer fueron 3 cacas y de formato
 *  diferente»). Se guardan en `extra.stools`; la columna `bristol` guarda el tipo más alejado del 4 (el que más avisa
@@ -2706,9 +3147,20 @@ function buildSignos(days, logs, patient) {
 		if (l?.extra?.vomit_no_liquids) add("rojo", d, "No retiene ni líquidos");
 		if (l?.stool_color === "oscuro" || l?.stool_color === "sangre" || l?.stool_color === "palido") add("rojo", d, `Heces: ${STOOL_COLORS.find((x) => x.key === l.stool_color)?.label.toLowerCase()}`);
 		if (tiposBristol(l).some((b) => b >= 6) && (l?.stools_n ?? 0) >= 3) add((tmax ?? 0) >= RANGOS_SIGNOS.fiebre ? "rojo" : "ambar", d, (tmax ?? 0) >= RANGOS_SIGNOS.fiebre ? "Diarrea con fiebre" : "Diarrea");
+		const rb = resumenBoca(l);
+		if (rb.alerta) add("ambar", d, `Boca: ${rb.signos.join(", ")}`);
+		const rp = resumenPiel(l);
+		if (rp.alerta || rp.sev >= 2) add(rp.sev >= 3 ? "rojo" : "ambar", d, `Piel: ${rp.signos.join(", ") || [
+			"",
+			"leve",
+			"moderada",
+			"intensa"
+		][rp.sev]}`, void 0, rp.donde);
+		const rt = resumenTripa(l);
+		if (rt.nivel >= 3) add("ambar", d, `Tripa muy hinchada (${rt.nivel}/4)`, rt.desde, rt.zonas.length ? `dolor: ${rt.zonas.join(", ")}` : void 0);
 		if (l?.extra?.phlegm_color === "verde" || l?.extra?.phlegm_color === "rojo") add("rojo", d, `Flemas ${l.extra.phlegm_color === "rojo" ? "con sangre" : "verdes"}`);
 		for (const [k, v] of Object.entries(l?.symptoms ?? {})) {
-			if (k === "nauseas" || k === "vomitos" || k === "fiebre") continue;
+			if (k === "nauseas" || k === "vomitos" || k === "fiebre" || k === "piel" || k === "distension") continue;
 			const def = SYMPTOMS.find((s) => s.key === k);
 			const label = def?.label ?? k.replace(/^dx_/, "").replace(/_/g, " ");
 			if (v >= 3 && def?.redAt3) add("rojo", d, `${label}: intenso`);
@@ -3064,7 +3516,7 @@ function buildParte(date, data) {
 	if (!log) return out;
 	const sg = buildSignos([date], data.logs, data.patient);
 	const conHora = (a) => a.hora ? `${a.titulo} (${a.hora})` : a.titulo;
-	const APARTE = /^(Fiebre|37,5|Febrícula|Tensión|Pulso|Saturación|Dolor|Boca:)/;
+	const APARTE = /^(Fiebre|37,5|Febrícula|Tensión|Pulso|Saturación|Dolor|Boca:|Piel:|Tripa|Heces:)/;
 	out.signos = sg.alertas.filter((a) => !APARTE.test(a.titulo)).map((a) => ({
 		color: a.nivel === "rojo" ? "rojo" : "naranja",
 		texto: conHora(a),
@@ -3174,7 +3626,12 @@ function buildParte(date, data) {
 			"intenso"
 		][o.sev]
 	});
-	const sintomasMarcados = Object.keys(log.symptoms ?? {}).length > 0 || !!log.extra?.symptoms_ok;
+	const rb = resumenBoca(log);
+	if (rb.signos.length) out.boca.push({
+		color: rb.alerta ? "naranja" : "gris",
+		texto: `Boca: ${rb.signos.join(", ")}`
+	});
+	const sintomasMarcados = Object.keys(log.symptoms ?? {}).length > 0 || !!log.extra?.symptoms_ok || rb.signos.length > 0;
 	if (!out.boca.length) out.boca.push(sintomasMarcados ? {
 		color: "verde",
 		texto: "Sin llagas ni dolor en la boca"
@@ -3237,10 +3694,39 @@ function buildParte(date, data) {
 		color: "verde",
 		texto: "Sin deposición"
 	};
-	else out.deposiciones = {
-		color: tipos.some((b) => b <= 2 || b >= 5) ? "naranja" : "verde",
-		texto: `${log.stools_n} ${log.stools_n === 1 ? "deposición" : "deposiciones"}${tipos.length ? ` · Bristol ${tipos.join(", ")}` : ""}${color && log.stool_color !== "normal" ? ` · ${color}` : ""}`
-	};
+	else {
+		const fuera = tipos.some((b) => b <= 2 || b >= 5);
+		const rh = resumenHeces(log);
+		out.deposiciones = {
+			color: rh.colorAlerta ? "rojo" : fuera || rh.senales.length ? "naranja" : "verde",
+			texto: `${log.stools_n} ${log.stools_n === 1 ? "deposición" : "deposiciones"}${tipos.length ? ` · Bristol ${tipos.join(", ")}` : ""}${color && log.stool_color !== "normal" ? ` · ${color}` : ""}`,
+			detalle: rh.senales.length ? rh.senales.join(", ") : void 0
+		};
+	}
+	const rt = resumenTripa(log);
+	if (rt.nivel > 0 || rt.zonas.length) {
+		const det = [rt.zonas.length ? `dolor: ${rt.zonas.join(", ")}` : "", rt.comidas.length || rt.alimento ? `lo relacionan con ${[...rt.comidas, rt.alimento].filter(Boolean).join(", ")}` : ""].filter(Boolean).join(" · ");
+		out.signos.push({
+			color: rt.nivel >= 3 ? "rojo" : "naranja",
+			texto: rt.nivel > 0 ? `Tripa hinchada: ${rt.nivel}/4 (${rt.nivelTxt})${rt.desde ? ` desde las ${rt.desde}` : ""}` : "Dolor de tripa",
+			detalle: det || void 0
+		});
+	}
+	if (rt.digestion.length) out.signos.push({
+		color: "gris",
+		texto: `Digestión: ${rt.digestion.join(", ")}`
+	});
+	const rp = resumenPiel(log);
+	if (rp.signos.length) out.signos.push({
+		color: rp.sev >= 3 ? "rojo" : rp.alerta || rp.sev >= 2 ? "naranja" : "gris",
+		texto: `Piel: ${rp.signos.join(", ")}`,
+		detalle: rp.donde
+	});
+	const ru = resumenUnas(log);
+	if (ru?.length) out.signos.push({
+		color: "gris",
+		texto: `Uñas: ${ru.join(", ")}`
+	});
 	const intakesDia = data.intakes.filter((i) => i.date === date && !i.deleted_at);
 	for (const r of RESCATE) {
 		const prods = data.products.filter((p) => r.re.test(p.name) && vigente(p, date));
@@ -3274,6 +3760,16 @@ function buildParte(date, data) {
 	out.nutricion.push({
 		color: hechas >= meta ? "verde" : hechas >= meta - 1 ? "naranja" : "rojo",
 		texto: `Ingestas: ${hechas} de ${meta}`
+	});
+	const hb = hambre(log);
+	if (hb) out.nutricion.push({
+		color: hb.v <= 1 ? "naranja" : "verde",
+		texto: `Hambre: ${hb.txt}`
+	});
+	for (const x of motivosNoTermina(log)) out.nutricion.push({
+		color: "naranja",
+		texto: `${x.toma}: ${x.cuanto}`,
+		detalle: x.motivos.length ? x.motivos.join(", ") : "sin motivo marcado"
 	});
 	const cena = log.meals.find((m) => m.slot === "cena");
 	const cenaFin = cena && tomada(cena) ? finDe(cena) : null;

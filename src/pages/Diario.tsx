@@ -9,7 +9,7 @@ import { medicationProgress, trafficWindow } from '../domain/medication'
 import {
   BRISTOL_HELP, FATIGUE_LABELS, FEVER_CAUSES, MOOD_FACES, MODE_LABELS,
   PREVENTIVE, PHLEGM_COLORS, VOMIT_KINDS, SEVERITY_LABELS, STOOL_COLORS, SYMPTOMS, URINE_COLORS, URINE_LABELS, DRUG_WATCH, DRUG_LABELS,
-  LOCATIONS, GAS_KINDS,
+  LOCATIONS, GAS_KINDS, DIGEST_SIGNS, HUNGER_LEVELS, DISTENSION_LEVELS, distensionASintoma, TOMAS, STOOL_SIGNS, MOUTH_SIGNS, SKIN_SIGNS, NAIL_SIGNS, ABD_ZONES,
   VITAL_SLOTS,
 } from '../domain/catalogs'
 import { dayNutrition, totalFluids, weekMode } from '../domain/nutrition'
@@ -84,6 +84,14 @@ export default function Diario() {
   const symptomsMarked = Object.values(draft.symptoms).filter((v) => v > 0).length + otros.filter((o) => o.text?.trim()).length
   const gases = draft.extra?.gases ?? {}
   const gasesTotal = GAS_KINDS.reduce((t, k) => t + (gases[k.key] ?? 0), 0)
+  const dist = draft.extra?.distension ?? {}
+  const distLevel = dist.level ?? (draft.symptoms.distension ? Math.min(3, draft.symptoms.distension) : 0)
+  const setDist = (n: number) => { setExtra({ distension: { ...dist, level: n } }); set('symptoms', { ...draft.symptoms, distension: distensionASintoma(n) }) }
+  const hungerTxt = draft.extra?.hunger != null ? ` · ${HUNGER_LEVELS[draft.extra.hunger].label.toLowerCase()}` : ''
+  const mouthN = Object.values(draft.extra?.mouth ?? {}).filter(Boolean).length
+  const skinN = Object.values(draft.extra?.skin ?? {}).filter(Boolean).length
+  const nailsN = NAIL_SIGNS.filter((n) => draft.extra?.nails?.[n.key]).length
+  const nailsTxt = draft.extra?.nails?.sin_cambios ? ' (sin cambios)' : nailsN ? ` (${nailsN})` : ''
   const prevDone = preventive.filter((p) => draft.preventive[p.key] === true).length
 
   return (
@@ -99,7 +107,7 @@ export default function Diario() {
         {traffic.level === 'rojo' && patient?.phone_oncology && <div><a href={`tel:${patient.phone_oncology}`} style={{ color: 'inherit' }}>📞 {patient.phone_oncology}</a></div>}
       </div>
 
-      <Section title="Dónde está y constantes" open>
+      <Section title="🌡️ Dónde está y constantes" open>
         <Segmented
           options={LOCATIONS.map((l) => ({ value: l.value, label: l.label }))}
           value={draft.location}
@@ -148,6 +156,9 @@ export default function Diario() {
             <div className="notice">Saturación por debajo de 94 %: repetir la medición con la mano caliente y quieta y, si se confirma, comentarlo con oncología.</div>
           )}
         </Field>
+      </Section>
+
+      <Section title="🚽 Orina" open>
         <Field label="Color de la orina">
           <div className="urine">
             {URINE_COLORS.map((c, i) => (
@@ -176,6 +187,9 @@ export default function Diario() {
             {draft.urine_ph == null && <span className="small">pH: <NoMedido k="urine_ph" extra={draft.extra} onChange={(nm) => setExtra({ not_measured: nm })} /></span>}
           </div>
         )}
+      </Section>
+
+      <Section title={`💩 Heces${draft.stools_n != null ? ` (${draft.stools_n})` : ''}`} open>
         <Field label="Deposiciones (nº)" hint="Si hoy no ha hecho, apunta 0: así se ve el estreñimiento."><Stepper value={draft.stools_n} onChange={setNumDepos} /></Field>
         {(draft.stools_n ?? 1) > 0 && (
           <div className="field">
@@ -188,9 +202,27 @@ export default function Diario() {
             ))}
           </div>
         )}
-        <Field label="Color de las heces">
-          <Segmented options={STOOL_COLORS.map((s) => ({ value: s.key, label: s.label }))} value={draft.stool_color ?? null} onChange={(v) => set('stool_color', v as DailyLog['stool_color'])} />
-        </Field>
+        {(draft.stools_n ?? 1) > 0 && (
+          <div className="field">
+            <span>Color de las heces</span>
+            <div className="stool-colors">
+              {STOOL_COLORS.map((c) => (
+                <button key={c.key} type="button" className={'stool-color' + (draft.stool_color === c.key ? ' on' : '') + (c.alerta ? ' alerta' : '')} onClick={() => set('stool_color', draft.stool_color === c.key ? null : c.key)}>
+                  <span className="swatch" style={{ background: c.color }} aria-hidden />
+                  <span>{c.label}</span>
+                </button>
+              ))}
+            </div>
+            {(() => { const c = STOOL_COLORS.find((x) => x.key === draft.stool_color); return c?.help ? <div className={c.alerta ? 'notice' : 'muted small'}>{c.help}</div> : null })()}
+          </div>
+        )}
+        {(draft.stools_n ?? 1) > 0 && (
+          <div className="field">
+            <span>¿Cómo han sido?</span>
+            <Chips items={STOOL_SIGNS} value={draft.extra?.stool_signs ?? {}} onChange={(v) => setExtra({ stool_signs: v })} />
+            <div className="muted small">Marca solo lo que haya habido hoy.</div>
+          </div>
+        )}
         <div className="field">
           <span>💨 Gases · P2{gasesTotal ? ` (${gasesTotal} hoy)` : ''}</span>
           <div className="gases-grid">
@@ -210,16 +242,91 @@ export default function Diario() {
           </div>
           <div className="muted small">Toca el dibujo cada vez que haya uno. Si te equivocas, «−1» lo quita. No es obligatorio.</div>
         </div>
+        <div className="field">
+          <span>Tripa hinchada · toca la barriga para hincharla</span>
+          <BellyKid level={distLevel} onChange={setDist} />
+          {distLevel > 0 && (
+            <>
+              <div className="row" style={{ gap: '.4rem', marginTop: '.35rem' }}>
+                <span className="small">🕒 Desde las</span>
+                <input type="time" value={dist.from ?? ''} onChange={(e) => setExtra({ distension: { ...dist, from: e.target.value || null } })} style={{ width: '7.2rem' }} />
+              </div>
+              <div className="small" style={{ marginTop: '.45rem' }}>🍽️ ¿Lo relacionas con alguna comida?</div>
+              <Chips items={TOMAS.map((t) => ({ key: t.key as string, label: t.label }))} value={Object.fromEntries((dist.meals ?? []).map((m) => [m, true]))} onChange={(v) => setExtra({ distension: { ...dist, meals: Object.keys(v).filter((k) => v[k]) } })} />
+              <input type="text" placeholder="¿Con qué alimento? (p. ej. legumbres, batido, pan…)" value={dist.food ?? ''} onChange={(e) => setExtra({ distension: { ...dist, food: e.target.value } })} />
+            </>
+          )}
+        </div>
+        <div className="field">
+          <span>Dolor de tripa: ¿dónde?</span>
+          <Abdomen value={draft.extra?.distension?.zones ?? []} onChange={(z) => setExtra({ distension: { ...(draft.extra?.distension ?? {}), zones: z } })} />
+          <div className="muted small">Toca la zona donde le duele (derecha e izquierda <strong>del niño</strong>). Si no le duele, no toques nada.</div>
+        </div>
+        <div className="field">
+          <span>Otros signos de la digestión</span>
+          <Chips items={DIGEST_SIGNS} value={draft.extra?.digest ?? {}} onChange={(v) => setExtra({ digest: v })} />
+        </div>
+      </Section>
+
+      <Section title={`👄 Boca${mouthN ? ` (${mouthN})` : ''}`} open>
+        <div className="field">
+          <span>Llagas o dolor al comer</span>
+          <Severity value={draft.symptoms.mucositis} onChange={(v) => set('symptoms', { ...draft.symptoms, mucositis: v })} labels={SEVERITY_LABELS} />
+          {(draft.symptoms.mucositis ?? 0) > 0 && <div className="muted small">{SYMPTOMS.find((x) => x.key === 'mucositis')?.help}</div>}
+        </div>
+        <div className="field">
+          <span>¿Qué se ve o qué nota?</span>
+          <Chips items={MOUTH_SIGNS} value={draft.extra?.mouth ?? {}} onChange={(v) => setExtra({ mouth: v })} />
+          <div className="muted small">Marca solo lo que haya. Si no hay nada, déjalo en blanco.</div>
+          {(draft.extra?.mouth?.sangrado || draft.extra?.mouth?.dolor_tragar) && <div className="notice">Sangrado o dolor al tragar: comentarlo con el equipo, sobre todo si bebe menos o está en el valle (D7-14).</div>}
+        </div>
+      </Section>
+
+      <Section title="🩹 Dolor" open>
         <Field label={`Dolor máximo del día: ${draft.pain_max ?? '—'} / 10`}>
           <input type="range" min={0} max={10} value={draft.pain_max ?? 0} onChange={(e) => set('pain_max', Number(e.target.value))} style={{ width: '100%' }} />
           <input type="text" placeholder="¿Dónde?" value={draft.pain_location ?? ''} onChange={(e) => set('pain_location', e.target.value)} />
         </Field>
-        <Field label="Fatiga">
+      </Section>
+
+      <Section title={`🧴 Piel${skinN ? ` (${skinN})` : ''}`} open>
+        <Chips items={SKIN_SIGNS} value={draft.extra?.skin ?? {}} onChange={(v) => setExtra({ skin: v })} />
+        {skinN > 0 && (
+          <>
+            <Field label="Intensidad"><Severity value={draft.symptoms.piel} onChange={(v) => set('symptoms', { ...draft.symptoms, piel: v })} labels={SEVERITY_LABELS} /></Field>
+            <Field label="¿Dónde?"><input type="text" placeholder="p. ej. manos, cara, pliegues, zona del catéter…" value={draft.extra?.skin_where ?? ''} onChange={(e) => setExtra({ skin_where: e.target.value })} /></Field>
+          </>
+        )}
+        <Field label="Otro signo de la piel"><input type="text" placeholder="Lo que no esté en la lista" value={draft.extra?.skin_other ?? ''} onChange={(e) => setExtra({ skin_other: e.target.value })} /></Field>
+        {(draft.extra?.skin?.amarillenta || draft.extra?.skin?.moratones) && <div className="notice">Piel u ojos amarillentos, moratones o puntitos rojos sin golpe: comentarlo con el equipo hoy.</div>}
+      </Section>
+
+      <Section title={`💅 Uñas${nailsTxt}`} open>
+        <Chips items={[{ key: 'sin_cambios', label: 'Sin cambios', emoji: '👍' }, ...NAIL_SIGNS]} value={draft.extra?.nails ?? {}} onChange={(v, k) => setExtra({ nails: k === 'sin_cambios' ? (v.sin_cambios ? { sin_cambios: true } : {}) : { ...v, sin_cambios: false } })} />
+        <div className="muted small">Mirarlas una vez a la semana es suficiente. Los cambios de la quimio suelen salir semanas después y crecen con la uña.</div>
+      </Section>
+
+      <Section title="🔋 Fatiga" open>
+        <Field label="¿Cómo está de energía?">
           <Segmented options={FATIGUE_LABELS.map((l, i) => ({ value: i, label: l }))} value={draft.fatigue} onChange={(v) => set('fatigue', v)} />
         </Field>
-        <Field label="Ánimo del niño hoy">
+      </Section>
+
+      <Section title="🙂 Ánimo del niño" open>
+        <Field label="¿Cómo está hoy?">
           <Faces value={draft.mood_child} onChange={(v) => set('mood_child', v)} faces={MOOD_FACES} />
         </Field>
+      </Section>
+
+      <Section title={`🍽️ Hambre${hungerTxt}`} open>
+        <div className="big-faces">
+          {HUNGER_LEVELS.map((h) => (
+            <button key={h.value} type="button" className={draft.extra?.hunger === h.value ? 'on' : ''} onClick={() => setExtra({ hunger: draft.extra?.hunger === h.value ? null : h.value })}>
+              <span className="emo" aria-hidden>{h.emoji}</span><span>{h.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="muted small">Cómo ha tenido el hambre hoy en general. Por qué deja cada comida se marca en Nutrición, debajo de cada ingesta.</div>
       </Section>
 
       <Section title={`Síntomas y signos (${symptomsMarked} marcados)`} open right={<span className="tag gray">{MODE_LABELS[shownMode]}</span>}>
@@ -229,7 +336,7 @@ export default function Diario() {
           onChange={(v) => setListMode(v && v !== mode ? v : 'auto')}
         />
         <p className="muted small">Marca solo lo que hay. Lo que no se toca cuenta como "No". La lista cambia sola con el ciclo; se puede ver la otra.</p>
-        {shownDefs.map((d) => (
+        {shownDefs.filter((d) => !EN_SU_RECUADRO.has(d.key)).map((d) => (
           <div key={d.key} style={{ margin: '.5rem 0' }}>
             <div className="small" style={{ marginBottom: '.2rem' }}>{d.label}</div>
             {d.key === 'vomitos'
@@ -305,6 +412,72 @@ export default function Diario() {
       <Section title="Notas del día" open={!!draft.notes}>
         <textarea value={draft.notes ?? ''} onChange={(e) => set('notes', e.target.value)} placeholder="Cualquier cosa que no esté en las listas…" />
       </Section>
+    </div>
+  )
+}
+
+/** Síntomas que ahora tienen su propio recuadro (0.51.0) y no se repiten en la lista. */
+const EN_SU_RECUADRO = new Set(['mucositis', 'piel', 'distension'])
+
+/** Casillas tipo chip: se marcan y desmarcan tocando. */
+function Chips<K extends string>({ items, value, onChange }: { items: { key: K; label: string; emoji?: string }[]; value: Partial<Record<K, boolean>>; onChange: (v: Partial<Record<K, boolean>>, k: K) => void }) {
+  return (
+    <div className="chips-wrap">
+      {items.map((it) => (
+        <button key={it.key} type="button" aria-pressed={!!value[it.key]} className={'chip big' + (value[it.key] ? ' on' : '')} onClick={() => onChange({ ...value, [it.key]: !value[it.key] }, it.key)}>
+          {it.emoji && <span className="emo" aria-hidden>{it.emoji}</span>}<span>{it.label}</span>{value[it.key] && <span className="tick" aria-hidden>✓</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Niño de perfil: cada toque en la barriga la hincha un nivel (0 plana … 4 como un balón); el quinto vuelve a plana. */
+function BellyKid({ level, onChange }: { level: number; onChange: (n: number) => void }) {
+  const rx = [4, 13, 22, 32, 44][level] ?? 4
+  const ry = [30, 32, 34, 37, 40][level] ?? 30
+  const col = ['#f3e6d6', '#f6dcc0', '#f2c79e', '#eba679', '#e0835a'][level]
+  return (
+    <div className="belly">
+      <svg viewBox="0 0 170 230" width="150" height="200" role="button" aria-label={`Tripa: ${DISTENSION_LEVELS[level]}. Toca para hinchar`} onClick={() => onChange((level + 1) % 5)}>
+        <circle cx="70" cy="34" r="24" className="kid" />
+        <circle cx="80" cy="30" r="2.6" fill="#3d3328" />
+        <path d="M78 42 q5 4 10 0" stroke="#3d3328" strokeWidth="2" fill="none" />
+        <rect x="64" y="56" width="14" height="10" className="kid" />
+        <path d="M48 66 h44 v84 h-44 z" className="kid" />
+        <ellipse cx={92} cy={118} rx={rx} ry={ry} fill={col} stroke="#c9a37f" strokeWidth="2" className="belly-bulge" />
+        <path d="M52 76 q-14 30 -6 58" stroke="#c9a37f" strokeWidth="9" fill="none" strokeLinecap="round" />
+        <rect x="52" y="148" width="14" height="66" rx="6" className="kid" /><rect x="72" y="148" width="14" height="66" rx="6" className="kid" />
+        {level === 0 && <text x="104" y="122" className="belly-hint">👆</text>}
+      </svg>
+      <div className="belly-levels">
+        {DISTENSION_LEVELS.map((l, i) => (
+          <button key={l} type="button" className={'chip' + (level === i ? ' on' : '')} onClick={() => onChange(i)}>{i}<br /><span className="small">{l}</span></button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+type Zona = (typeof ABD_ZONES)[number]['key']
+/** Dibujo de la tripa de frente: cuatro zonas alrededor del ombligo + difuso. La derecha del niño queda a la izquierda del dibujo. */
+function Abdomen({ value, onChange }: { value: Zona[]; onChange: (z: Zona[]) => void }) {
+  const tog = (z: Zona) => onChange(z === 'difuso' ? (value.includes('difuso') ? [] : ['difuso']) : value.includes(z) ? value.filter((x) => x !== z) : [...value.filter((x) => x !== 'difuso'), z])
+  const on = (z: Zona) => value.includes(z) || value.includes('difuso')
+  const zona = (z: Zona, x: number, y: number) => (
+    <rect key={z} x={x} y={y} width={70} height={70} rx={6} className={'abd-zona' + (on(z) ? ' on' : '')} onClick={() => tog(z)} role="button" aria-label={ABD_ZONES.find((a) => a.key === z)?.label} aria-pressed={on(z)} />
+  )
+  return (
+    <div className="abdomen">
+      <svg viewBox="0 0 220 220" width="220" height="220" aria-label="Dibujo de la tripa">
+        <path d="M45 10 Q30 110 40 205 L180 205 Q190 110 175 10 Z" className="abd-cuerpo" />
+        {zona('sup_der', 38, 38)}{zona('sup_izq', 112, 38)}{zona('inf_der', 38, 112)}{zona('inf_izq', 112, 112)}
+        <line x1="110" y1="30" x2="110" y2="190" className="abd-linea" /><line x1="30" y1="110" x2="190" y2="110" className="abd-linea" />
+        <circle cx="110" cy="110" r="5" className="abd-ombligo" />
+        <text x="20" y="218" className="abd-txt">Derecha</text><text x="160" y="218" className="abd-txt">Izquierda</text>
+      </svg>
+      <button type="button" className={'chip' + (value.includes('difuso') ? ' on' : '')} onClick={() => tog('difuso')}>{value.includes('difuso') ? '✓ ' : ''}Difuso / toda la tripa</button>
+      {value.length > 0 && <div className="small">{value.map((z) => ABD_ZONES.find((a) => a.key === z)?.label).join(' · ')}</div>}
     </div>
   )
 }

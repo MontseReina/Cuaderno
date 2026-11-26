@@ -172,6 +172,9 @@ export interface Meal {
   /** Batidos (0.48.0): lo que se añade a veces, un poco de calabaza o de boniato (suma sus kcal). */
   batido_extra?: ('calabaza' | 'boniato')[]
   fraction?: Fraction
+  /** 0.51.0 · Por qué no la terminó (si no fue entera) y texto libre. */
+  left_reasons?: string[]
+  left_other?: string
   carb?: Carb
   texture?: Texture
   note?: string
@@ -237,6 +240,22 @@ export interface DailyExtra {
   mano?: Partial<Record<string, boolean>>
   /** Gases del día («P2», 0.46.0): cuántos de cada tipo. No es obligatorio: si no se apunta nada, no cuenta. */
   gases?: Partial<Record<GasKind, number | null>>
+  /** 0.51.0 · Otros signos de las heces del día. */
+  stool_signs?: Partial<Record<'mocos' | 'restos' | 'flotan' | 'urgencia' | 'explosiva' | 'fuerza', boolean>>
+  /** 0.51.0 · Distensión abdominal: desde qué hora; zonas de dolor de tripa (derecha/izquierda del niño). */
+  distension?: { level?: number | null; from?: string | null; zones?: ('sup_der' | 'sup_izq' | 'inf_der' | 'inf_izq' | 'difuso')[]; meals?: string[]; food?: string | null }
+  /** 0.51.0 · Otros signos de la digestión. */
+  digest?: Partial<Record<'eructos' | 'ardor' | 'ruidos' | 'retortijones' | 'hipo' | 'lleno_pronto', boolean>>
+  /** 0.51.0 · Hambre del día: 0 sin hambre · 1 poca · 2 normal · 3 mucha. */
+  hunger?: 0 | 1 | 2 | 3 | null
+  /** 0.51.0 · Signos de la boca. */
+  mouth?: Partial<Record<'sangrado' | 'boqueras' | 'herpes' | 'llagas' | 'lengua_pastosa' | 'boca_pastosa' | 'mal_aliento' | 'lengua_blanca' | 'dolor_tragar' | 'sabor' | 'mocos', boolean>>
+  /** 0.51.0 · Signos de la piel y dónde. */
+  skin?: Partial<Record<string, boolean>>
+  skin_where?: string | null
+  skin_other?: string | null
+  /** 0.51.0 · Uñas: `sin_cambios` = no hay nada. */
+  nails?: Partial<Record<'sin_cambios' | 'quebradizas' | 'manchas_blancas' | 'lineas_horizontales' | 'lineas_verticales', boolean>>
   /** Tipo de Bristol de cada deposición del día, en orden (0.28.0). */
   stools?: { bristol?: number | null }[]
   /** Registro de náuseas (0.25.0): escala de caras 0-10 por momento, impacto, arcadas y rescates. */
@@ -286,7 +305,7 @@ export interface DailyLog extends BaseRow {
   urine_ph?: number | null
   stools_n?: number | null
   bristol?: number | null
-  stool_color?: 'normal' | 'oscuro' | 'sangre' | 'palido' | 'verdoso' | null
+  stool_color?: 'normal' | 'marron_claro' | 'amarillo' | 'oscuro' | 'sangre' | 'palido' | 'verdoso' | null
   pain_max?: number | null
   pain_location?: string
   fatigue?: number | null // 0-4

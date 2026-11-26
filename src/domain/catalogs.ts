@@ -13,7 +13,7 @@ export interface SymptomDef {
 export const SYMPTOMS: SymptomDef[] = [
   { key: 'fiebre', label: 'Fiebre o escalofríos', when: 'siempre', redAt3: true },
   { key: 'mucositis', label: 'Boca: llagas o dolor al comer', when: 'siempre', redAt3: true, help: 'Leve: le molesta · Moderado: come menos por el dolor · Intenso: no puede comer ni beber' },
-  { key: 'piel', label: 'Piel seca, enrojecida o con heridas', when: 'siempre' },
+  { key: 'piel', label: 'Piel: lesiones', when: 'siempre', help: 'Leve: zona pequeña, no le molesta · Moderado: le molesta o se extiende · Intenso: herida abierta, mucho dolor o picor que no le deja dormir' },
   { key: 'cabello', label: 'Caída del cabello / cuero cabelludo molesto', when: 'siempre' },
   { key: 'sangrado', label: 'Sangrado o hematomas', when: 'siempre', redAt3: true, help: 'Intenso: no cede o hematomas extensos' },
   { key: 'hormigueo', label: 'Hormigueos o calambres', when: 'siempre' },
@@ -24,7 +24,7 @@ export const SYMPTOMS: SymptomDef[] = [
   { key: 'mareo', label: 'Mareo o inestabilidad', when: 'siempre', help: 'Leve: se marea al levantarse · Moderado: necesita sentarse o apoyarse · Intenso: no se sostiene o se ha desmayado', redAt3: true },
   { key: 'nauseas', label: 'Náuseas', when: 'siempre', help: 'Escala de caras 0-10 por la mañana, la tarde y la noche; impacto en comer, arcadas y rescates' },
   { key: 'vomitos', label: 'Vómitos', when: 'siempre', redAt3: true, help: 'Intenso: no retiene líquidos' },
-  { key: 'distension', label: 'Plenitud o tripa hinchada', when: 'ciclo' },
+  { key: 'distension', label: 'Tripa hinchada (distensión abdominal)', when: 'siempre' },
   { key: 'estrenimiento', label: 'Estreñimiento', when: 'ciclo' },
   { key: 'reaccion_infusion', label: 'Reacción en el brazo / picor durante la perfusión', when: 'ciclo' },
   { key: 'apetito', label: 'Menos apetito que la semana pasada', when: 'fuera' },
@@ -188,13 +188,114 @@ export const GAS_KINDS: { key: 'silencioso_sin_olor' | 'silencioso_olor' | 'ruid
   { key: 'ruidoso_olor', emoji: '📢🤢', grupo: 'Ruidosos', olor: 'Con olor', label: 'Ruidosos con olor' },
 ]
 
-export const STOOL_COLORS = [
-  { key: 'normal', label: 'Normal' },
-  { key: 'oscuro', label: 'Muy oscuro / negro' },
-  { key: 'sangre', label: 'Con sangre' },
-  { key: 'palido', label: 'Pálido' },
-  { key: 'verdoso', label: 'Verdoso' },
+/** Color de las heces (0.51.0: muestras de color). Se mantienen las claves antiguas: normal = marrón, oscuro = negro, sangre = rojo. */
+export const STOOL_COLORS: { key: NonNullable<import('../store/types').DailyLog['stool_color']>; label: string; color: string; alerta?: boolean; help?: string }[] = [
+  { key: 'normal', label: 'Marrón', color: '#7a4a24' },
+  { key: 'marron_claro', label: 'Marrón claro', color: '#b07a45' },
+  { key: 'amarillo', label: 'Amarillo', color: '#d9b43c', help: 'Amarillo y grasiento o que flota: comentarlo (puede ser mala absorción de grasas).' },
+  { key: 'verdoso', label: 'Verde', color: '#5d7a33', help: 'Suele ser por tránsito rápido, verduras o hierro. Si dura varios días o va con diarrea, comentarlo.' },
+  { key: 'palido', label: 'Pálido / blanco', color: '#e3dccb', alerta: true, help: 'Heces muy claras, color masilla o arcilla: avisar al equipo hoy (hígado o vía biliar).' },
+  { key: 'oscuro', label: 'Negro', color: '#1d1a17', alerta: true, help: 'Negro y pegajoso puede ser sangre digerida: llamar al equipo. El hierro, el carbón activo o el bismuto también lo oscurecen; si los toma, comentarlo igualmente.' },
+  { key: 'sangre', label: 'Rojo / con sangre', color: '#b3261e', alerta: true, help: 'Sangre roja en las heces o en el papel: avisar al equipo hoy (la remolacha también tiñe de rojo).' },
 ]
+
+/** Otros signos de las heces (0.51.0). */
+export const STOOL_SIGNS: { key: 'mocos' | 'restos' | 'flotan' | 'urgencia' | 'explosiva' | 'fuerza'; label: string; emoji: string }[] = [
+  { key: 'mocos', label: 'Con mocos', emoji: '💧' },
+  { key: 'restos', label: 'Se reconocen restos de comida', emoji: '🌽' },
+  { key: 'flotan', label: 'Flotan', emoji: '🛟' },
+  { key: 'urgencia', label: 'De urgencia (no le da tiempo)', emoji: '🏃' },
+  { key: 'explosiva', label: 'Explosiva', emoji: '💥' },
+  { key: 'fuerza', label: 'Hace fuerza al hacer caca', emoji: '😣' },
+]
+
+/** Zonas de la tripa para señalar el dolor (0.51.0). Derecha e izquierda son las del niño. */
+export const ABD_ZONES: { key: 'sup_der' | 'sup_izq' | 'inf_der' | 'inf_izq' | 'difuso'; label: string }[] = [
+  { key: 'sup_der', label: 'Encima del ombligo, derecha' },
+  { key: 'sup_izq', label: 'Encima del ombligo, izquierda' },
+  { key: 'inf_der', label: 'Debajo del ombligo, derecha' },
+  { key: 'inf_izq', label: 'Debajo del ombligo, izquierda' },
+  { key: 'difuso', label: 'Difuso / toda la tripa' },
+]
+
+/** Signos de la boca (0.51.0). `alerta` = sale en naranja en el parte. */
+export const MOUTH_SIGNS: { key: 'sangrado' | 'boqueras' | 'herpes' | 'llagas' | 'lengua_pastosa' | 'boca_pastosa' | 'mal_aliento' | 'lengua_blanca' | 'dolor_tragar' | 'sabor' | 'mocos'; label: string; emoji: string; alerta?: boolean }[] = [
+  { key: 'llagas', label: 'Llagas', emoji: '⚪', alerta: true },
+  { key: 'sangrado', label: 'Sangrado (encías, labios)', emoji: '🩸', alerta: true },
+  { key: 'dolor_tragar', label: 'Dolor al tragar', emoji: '😖', alerta: true },
+  { key: 'herpes', label: 'Herpes (calenturas)', emoji: '🔴', alerta: true },
+  { key: 'boqueras', label: 'Boqueras', emoji: '👄' },
+  { key: 'lengua_blanca', label: 'Lengua con capa blanca', emoji: '👅', alerta: true },
+  { key: 'lengua_pastosa', label: 'Lengua pastosa', emoji: '👅' },
+  { key: 'boca_pastosa', label: 'Boca pastosa / seca', emoji: '🏜️' },
+  { key: 'mal_aliento', label: 'Mal olor de aliento', emoji: '💨' },
+  { key: 'sabor', label: 'Le sabe mal la comida / sabor metálico', emoji: '🥄' },
+  { key: 'mocos', label: 'Mocos', emoji: '🤧' },
+]
+
+/** Signos de la piel (0.51.0). */
+export const SKIN_SIGNS: { key: 'ronchas' | 'enrojecida' | 'seca' | 'descamada' | 'heridas' | 'picor' | 'granitos' | 'ampollas' | 'manos_pies' | 'culete' | 'palidez' | 'amarillenta' | 'moratones'; label: string; emoji: string; alerta?: boolean }[] = [
+  { key: 'ronchas', label: 'Ronchas', emoji: '🔴', alerta: true },
+  { key: 'enrojecida', label: 'Enrojecida', emoji: '🟥' },
+  { key: 'seca', label: 'Seca', emoji: '🏜️' },
+  { key: 'descamada', label: 'Descamada', emoji: '🍂' },
+  { key: 'heridas', label: 'Heridas o grietas', emoji: '🩹', alerta: true },
+  { key: 'picor', label: 'Picor', emoji: '🤏' },
+  { key: 'granitos', label: 'Granitos', emoji: '🔸' },
+  { key: 'ampollas', label: 'Ampollas', emoji: '🫧', alerta: true },
+  { key: 'manos_pies', label: 'Palmas o plantas rojas o doloridas', emoji: '🖐️', alerta: true },
+  { key: 'culete', label: 'Culete irritado o escocido', emoji: '🍑', alerta: true },
+  { key: 'moratones', label: 'Moratones o puntitos rojos', emoji: '🟣', alerta: true },
+  { key: 'palidez', label: 'Más pálido de lo normal', emoji: '🤍' },
+  { key: 'amarillenta', label: 'Piel u ojos amarillentos', emoji: '🟡', alerta: true },
+]
+
+/** Tripa hinchada en 5 niveles (0.51.0): del vientre plano a «como un balón». En síntomas cuenta 0·1·2·3·3. */
+export const DISTENSION_LEVELS = ['Plana', 'Un poco', 'Hinchada', 'Muy hinchada', 'Como un balón']
+export const distensionASintoma = (n: number) => [0, 1, 2, 3, 3][n] ?? 0
+
+/** Otros signos de la digestión (0.51.0). */
+export const DIGEST_SIGNS: { key: 'eructos' | 'ardor' | 'ruidos' | 'retortijones' | 'hipo' | 'lleno_pronto'; label: string; emoji: string }[] = [
+  { key: 'eructos', label: 'Eructos', emoji: '😮‍💨' },
+  { key: 'ardor', label: 'Ardor o reflujo (le sube la comida)', emoji: '🔥' },
+  { key: 'ruidos', label: 'Ruidos de tripa', emoji: '🔊' },
+  { key: 'retortijones', label: 'Retortijones', emoji: '🌀' },
+  { key: 'hipo', label: 'Hipo', emoji: '🫨' },
+  { key: 'lleno_pronto', label: 'Se llena enseguida', emoji: '🎈' },
+]
+
+/** Hambre del día (0.51.0). */
+export const HUNGER_LEVELS: { value: 0 | 1 | 2 | 3; label: string; emoji: string }[] = [
+  { value: 0, label: 'Sin hambre', emoji: '😶' },
+  { value: 1, label: 'Poca hambre', emoji: '😕' },
+  { value: 2, label: 'Hambre normal', emoji: '🙂' },
+  { value: 3, label: 'Mucha hambre', emoji: '😋' },
+]
+
+/** Por qué no se ha terminado una ingesta (0.51.0). */
+export const LEFT_REASONS: { key: 'no_gusta' | 'nauseas' | 'vomito' | 'tripa' | 'se_cierra' | 'lleno' | 'sin_hambre' | 'boca' | 'sabor' | 'cansancio' | 'animo' | 'tiempo'; label: string; emoji: string }[] = [
+  { key: 'no_gusta', label: 'No le ha gustado', emoji: '😖' },
+  { key: 'nauseas', label: 'Náuseas', emoji: '🤢' },
+  { key: 'vomito', label: 'Ha vomitado', emoji: '🤮' },
+  { key: 'tripa', label: 'Tripa hinchada', emoji: '🎈' },
+  { key: 'se_cierra', label: 'Se le cierra el estómago', emoji: '🔒' },
+  { key: 'lleno', label: 'Se llena pronto', emoji: '🍽️' },
+  { key: 'sin_hambre', label: 'No tenía hambre', emoji: '😶' },
+  { key: 'boca', label: 'Le duele la boca o tragar', emoji: '👄' },
+  { key: 'sabor', label: 'Le sabe raro', emoji: '🥄' },
+  { key: 'cansancio', label: 'Cansado o con sueño', emoji: '😴' },
+  { key: 'animo', label: 'Triste o enfadado', emoji: '😞' },
+  { key: 'tiempo', label: 'No hubo tiempo (prueba, hospital…)', emoji: '⏰' },
+]
+
+/** Uñas (0.51.0). «Sin cambios» es la respuesta «no». */
+export const NAIL_SIGNS: { key: 'quebradizas' | 'manchas_blancas' | 'lineas_horizontales' | 'lineas_verticales'; label: string; emoji: string }[] = [
+  { key: 'quebradizas', label: 'Quebradizas', emoji: '💔' },
+  { key: 'manchas_blancas', label: 'Manchas blancas', emoji: '⚪' },
+  { key: 'lineas_horizontales', label: 'Líneas horizontales', emoji: '〰️' },
+  { key: 'lineas_verticales', label: 'Líneas verticales', emoji: '⏸️' },
+]
+
 export const BRISTOL_HELP = ['', 'Bolas duras separadas (estreñimiento)', 'Salchicha grumosa', 'Salchicha con grietas', 'Salchicha lisa y blanda (ideal)', 'Trozos blandos con bordes definidos', 'Pastosa, bordes irregulares', 'Líquida, sin trozos (diarrea)']
 
 export const FATIGUE_LABELS = ['Juega normal', 'Algo cansado', 'Descansa más de lo normal', 'Casi todo el día tumbado', 'No se levanta']

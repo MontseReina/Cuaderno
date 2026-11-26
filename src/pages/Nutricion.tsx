@@ -6,7 +6,7 @@ import type { Meal, MealMacros, MealSlot, MenuData, MenuDish, MenuRow, WeekMode,
 import { addDays, fmtDate, fmtWall, nowLocalInput, toLocalInput, todayStr } from '../domain/dates'
 import { cycleContext, isCisplatinDay } from '../domain/cycle'
 import { dayNutrition, fastingHours, mealTraffic, overnightFastDetail, totalFluids, weekMode, fatCount } from '../domain/nutrition'
-import { AYUNO_MAX_H, FAT_EXAMPLES, MEAL_SLOTS, MODE_LABELS, TOMAS, WEIGHT_SOURCES, pautaNueva, type TomaDef } from '../domain/catalogs'
+import { AYUNO_MAX_H, FAT_EXAMPLES, LEFT_REASONS, MEAL_SLOTS, MODE_LABELS, TOMAS, WEIGHT_SOURCES, pautaNueva, type TomaDef } from '../domain/catalogs'
 import { fmtKcal, kcalDia, kcalToma, tomada, type KcalToma } from '../domain/kcal'
 import { BATIDO_ML_TOMA, EXTRAS_BATIDO, kcalBatido } from '../domain/batido'
 import { aplicarAjuste, leerAjuste, leerMenu, menuActivo, menuDelDia, type MenuHoy } from '../domain/menu'
@@ -345,6 +345,22 @@ function Ficha({ t, m, prot, menu, nueva, cisplatin, date, esHoy, marcar, poner,
           <button type="button" key={l} className={(f === v ? 'on ' : '') + (v === 0 || v === 0.1 ? 'e-no' : v === 0.5 || v === 0.25 ? 'e-media' : '')} aria-pressed={f === v} aria-label={l === '¾' ? 'Tres cuartos' : l} onClick={() => marcar(v)}>{l}</button>
         ))}
       </div>
+      {f != null && f < 1 && (
+        <div className="nutri-motivos">
+          <div className="small"><strong>¿Por qué no la ha terminado?</strong> <span className="muted">Puedes marcar varios.</span></div>
+          <div className="chips-wrap">
+            {LEFT_REASONS.map((r) => {
+              const on = !!m?.left_reasons?.includes(r.key)
+              return (
+                <button key={r.key} type="button" aria-pressed={on} className={'chip big' + (on ? ' on' : '')} onClick={() => poner({ left_reasons: on ? (m?.left_reasons ?? []).filter((x) => x !== r.key) : [...(m?.left_reasons ?? []), r.key] })}>
+                  <span className="emo" aria-hidden>{r.emoji}</span><span>{r.label}</span>{on && <span className="tick" aria-hidden>✓</span>}
+                </button>
+              )
+            })}
+          </div>
+          <input type="text" aria-label={`Otro motivo en ${t.label}`} placeholder="Otro motivo…" value={m?.left_other ?? ''} onChange={(e) => poner({ left_other: e.target.value })} />
+        </div>
+      )}
       {prot && !no && <ProteinaFicha p={prot} />}
       {conPlato && (
         <Plato nueva={nueva} veg={m?.macros?.veg} prot={m?.macros?.prot} starch={m?.macros?.starch} onChange={(p) => macro(p)} />

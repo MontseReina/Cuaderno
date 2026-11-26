@@ -4,7 +4,9 @@ import { currentPatientId, save, useRows } from '../store'
 import { addDays, todayStr, weekStart } from '../domain/dates'
 import { menuActivo } from '../domain/menu'
 import { initials } from '../domain/exporter'
-import { TOMAS } from '../domain/catalogs'
+import { GAS_KINDS, TOMAS } from '../domain/catalogs'
+import { tiposBristol } from '../domain/deposiciones'
+import { hambre, motivosNoTermina, recuentoMotivos, resumenBoca, resumenHeces, resumenPiel, resumenTripa, resumenUnas } from '../domain/digestion'
 import { buildEjercicio, buildSignos, type InformeEjercicio, type InformeSignos } from '../domain/informeSignosEjercicio'
 import { buildInformeImohe, diaCorto, diaLargo, METAS, type Celda, type DatosInforme, type FilaDia, type GrupoHueco, type Sem, type Tarjeta } from '../domain/informeImohe'
 
@@ -303,6 +305,23 @@ function DiaADia({ filas, porToma }: { filas: FilaDia[]; porToma: { slot: string
             {fila('Vómitos', (f) => ({ txt: f.noRetiene ? `${f.vomitos} · no retiene` : String(f.vomitos), cls: f.vomitos || f.noRetiene ? 'c-bad' : '' }), `${filas.filter((f) => f.vomitos || f.noRetiene).length} días`)}
             {fila('Náusea máxima (0–10)', (f) => ({ txt: f.nausea == null ? '—' : String(f.nausea), cls: (f.nausea ?? 0) >= 5 ? 'c-bad' : (f.nausea ?? 0) >= 3 ? 'c-warn' : '' }), `máx. ${Math.max(0, ...filas.map((f) => f.nausea ?? 0))}`)}
             {fila('Deposición (Bristol)', (f) => (f.deposicion === 'sr' || f.deposicion == null ? { txt: 'sin reg.', cls: 'c-sr' } : f.deposicion === 'no' ? { txt: 'no hizo' } : { txt: String(f.deposicion), cls: f.deposicion <= 2 || f.deposicion >= 6 ? 'c-warn' : '' }), `${depReg.filter((f) => typeof f.deposicion === 'number').length} de ${depReg.length} días`)}
+            <tr className="ii-grp"><th colSpan={filas.length + 2}>Heces y digestión en detalle</th></tr>
+            {fila('Nº deposiciones', (f) => (f.log?.stools_n == null ? { txt: 'sin reg.', cls: 'c-sr' } : { txt: String(f.log.stools_n), cls: f.log.stools_n === 0 ? 'c-warn' : '' }), `${filas.reduce((t, f) => t + (f.log?.stools_n ?? 0), 0)} en total`)}
+            {fila('Bristol de cada una', (f) => ({ txt: tiposBristol(f.log).join(' · ') || '—', cls: tiposBristol(f.log).some((b) => b <= 2 || b >= 6) ? 'c-warn' : '' }), '')}
+            {fila('Color', (f) => { const r = resumenHeces(f.log); return { txt: r.color ?? '—', cls: r.colorAlerta ? 'c-bad' : '' } }, `${filas.filter((f) => resumenHeces(f.log).colorAlerta).length} días de alarma`)}
+            {fila('Cómo fueron', (f) => { const r = resumenHeces(f.log); return { txt: r.senales.join(', ') || '—', cls: r.senales.length ? 'c-warn' : '' } }, `${filas.filter((f) => resumenHeces(f.log).senales.length).length} días`)}
+            {fila('Gases (veces)', (f) => { const g = GAS_KINDS.reduce((t, k) => t + (f.log?.extra?.gases?.[k.key] ?? 0), 0); const mal = (f.log?.extra?.gases?.silencioso_olor ?? 0) + (f.log?.extra?.gases?.ruidoso_olor ?? 0); return { txt: g ? `${g}${mal ? ` (${mal} con olor)` : ''}` : '—' } }, '')}
+            {fila('Tripa hinchada (0–4)', (f) => { const r = resumenTripa(f.log); return { txt: r.nivel ? `${r.nivel}${r.desde ? ` · ${r.desde}` : ''}` : '—', cls: r.nivel >= 3 ? 'c-bad' : r.nivel ? 'c-warn' : '' } }, `${filas.filter((f) => resumenTripa(f.log).nivel > 0).length} días`)}
+            {fila('Relacionada con', (f) => { const r = resumenTripa(f.log); return { txt: [...r.comidas, r.alimento].filter(Boolean).join(', ') || '—' } }, '')}
+            {fila('Dolor de tripa', (f) => { const r = resumenTripa(f.log); return { txt: r.zonas.join(', ') || '—', cls: r.zonas.length ? 'c-warn' : '' } }, '')}
+            {fila('Otros de la digestión', (f) => ({ txt: resumenTripa(f.log).digestion.join(', ') || '—' }), '')}
+            {fila('Hambre', (f) => { const h = hambre(f.log); return { txt: h?.txt ?? '—', cls: h && h.v <= 1 ? 'c-warn' : '' } }, `${filas.filter((f) => (hambre(f.log)?.v ?? 9) <= 1).length} días con poca o ninguna`)}
+            {fila('Ingestas sin terminar', (f) => { const m = motivosNoTermina(f.log); return { txt: m.map((x) => `${x.toma} ${x.cuanto}${x.motivos.length ? `: ${x.motivos.join(', ')}` : ''}`).join(' · ') || '—', cls: m.length ? 'c-warn' : '' } }, recuentoMotivos(filas.map((f) => f.log)).slice(0, 3).map((x) => `${x.motivo} ×${x.n}`).join(', '))}
+            <tr className="ii-grp"><th colSpan={filas.length + 2}>Boca, piel y uñas</th></tr>
+            {fila('Llagas o dolor de boca', (f) => { const r = resumenBoca(f.log); return { txt: ['—', 'leve', 'moderado', 'intenso'][r.muc] ?? '—', cls: r.muc >= 3 ? 'c-bad' : r.muc ? 'c-warn' : '' } }, `${filas.filter((f) => resumenBoca(f.log).muc > 0).length} días`)}
+            {fila('Boca', (f) => { const r = resumenBoca(f.log); return { txt: r.signos.join(', ') || '—', cls: r.alerta ? 'c-warn' : '' } }, `${filas.filter((f) => resumenBoca(f.log).signos.length).length} días`)}
+            {fila('Piel', (f) => { const r = resumenPiel(f.log); return { txt: r.signos.length ? `${r.signos.join(', ')}${r.donde ? ` (${r.donde})` : ''}` : '—', cls: r.sev >= 3 ? 'c-bad' : r.alerta || r.sev >= 2 ? 'c-warn' : '' } }, `${filas.filter((f) => resumenPiel(f.log).signos.length).length} días`)}
+            {fila('Uñas', (f) => { const r = resumenUnas(f.log); return { txt: r == null ? '—' : r.length ? r.join(', ') : 'sin cambios' } }, '')}
             {fila('Peso (kg)', (f) => ({ txt: f.peso != null ? es(f.peso) : '' }), pesos.length >= 2 ? `${es(Math.round((pesos[pesos.length - 1].peso! - pesos[0].peso!) * 10) / 10)}` : '')}
           </tbody>
         </table>

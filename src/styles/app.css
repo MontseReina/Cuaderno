@@ -759,3 +759,33 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .parte-cuadro.parte-naranja { background: #fbeccc; border-color: #d99a2b; }
 .parte-cuadro.parte-rojo { background: #f7dcd8; border-color: #b8433a; }
 .parte-cuadro.parte-gris { background: #f2efe8; }
+
+/* 0.51.0 · Signos y síntomas en recuadros */
+.chips-wrap { display: flex; flex-wrap: wrap; gap: .35rem; margin: .2rem 0 .3rem; }
+.stool-colors { display: flex; flex-wrap: wrap; gap: .35rem; }
+.stool-color { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .55rem; border: 1px solid var(--line, #e5e0d6); border-radius: 999px; background: #fff; font: inherit; font-size: .85rem; cursor: pointer; }
+.stool-color .swatch { width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); display: inline-block; }
+.stool-color.on { border-color: #242A1C; box-shadow: 0 0 0 2px #242A1C inset; font-weight: 700; }
+.stool-color.alerta.on { border-color: var(--red, #b3261e); box-shadow: 0 0 0 2px var(--red, #b3261e) inset; }
+.abdomen { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; }
+.abd-cuerpo { fill: #f3e6d6; stroke: #c9b9a3; stroke-width: 2; }
+.abd-zona { fill: rgba(255,255,255,.35); stroke: #c9b9a3; stroke-dasharray: 4 3; cursor: pointer; }
+.abd-zona.on { fill: rgba(179,38,30,.45); stroke: #b3261e; stroke-dasharray: none; }
+.abd-linea { stroke: #c9b9a3; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+.abd-ombligo { fill: #8a6d50; pointer-events: none; }
+.abd-txt { font-size: 11px; fill: #6b6256; }
+.chip.big { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.6rem; padding: .45rem .75rem; font-size: .92rem; }
+.chip.big .emo { font-size: 1.15rem; line-height: 1; }
+.chip.big .tick { font-weight: 800; margin-left: .1rem; }
+.belly { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.belly svg { cursor: pointer; background: #fff; border: 1px solid var(--line, #e5e0d6); border-radius: 14px; touch-action: manipulation; }
+.belly .kid { fill: #f3e6d6; stroke: #c9a37f; stroke-width: 2; }
+.belly-bulge { transition: rx .25s ease, ry .25s ease, fill .25s ease; }
+.belly-hint { font-size: 20px; }
+.belly-levels { display: flex; flex-direction: column; gap: .3rem; }
+.belly-levels .chip { text-align: left; line-height: 1.1; padding: .3rem .6rem; min-width: 8rem; }
+.big-faces { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; }
+.big-faces button { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .55rem .2rem; border: 1px solid var(--line, #e5e0d6); border-radius: 12px; background: #fff; font: inherit; font-size: .8rem; cursor: pointer; }
+.big-faces button .emo { font-size: 1.9rem; line-height: 1; }
+.big-faces button.on { border-color: var(--primary); background: var(--primary-soft); font-weight: 700; }
+.nutri-motivos { margin-top: .4rem; }

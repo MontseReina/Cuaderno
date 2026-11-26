@@ -12,6 +12,8 @@
  *     hora de fin de la cena;
  *   - hidratación: ml del día frente a 1.500;
  *   - energía y descanso: cansancio, ánimo, sueño, horas entre la cena y dormir, luz del día;
+ *   - 0.51.0: signos de la boca, heces (color, mocos, restos, flotan, urgencia, explosiva, fuerza), tripa hinchada (nivel,
+ *     hora, comida relacionada, zonas de dolor), digestión, piel, uñas, hambre y por qué no terminó cada ingesta;
  *   - otros: peso, ejercicio de la mano y paseos tras comer, notas del día, y lo que se cerró sin rellenar.
  *  «La noche» es siempre la que termina la mañana del día del parte (cena de la víspera → desayuno de ese día), que es
  *  la que está completa cuando se rellena el registro por la noche.
@@ -20,6 +22,7 @@
 import type { Cycle, DailyLog, Intake, MenuData, Patient, Product, VitalEntry, WeightEntry } from '../store/types'
 import { addDays } from './dates'
 import { AYUNO_MAX_H, LOCATIONS, PREVENTIVE, STOOL_COLORS, TOMAS, URINE_LABELS } from './catalogs'
+import { hambre, motivosNoTermina, resumenBoca, resumenHeces, resumenPiel, resumenTripa, resumenUnas } from './digestion'
 import { buildSignos, RANGOS_SIGNOS, type Alerta } from './informeSignosEjercicio'
 import { cycleContext, isMtxPerfusionDay, otrosSintomas } from './cycle'
 import { trafficWindow } from './medication'
@@ -122,7 +125,7 @@ export function buildParte(date: string, data: DatosParte): Parte {
   const sg = buildSignos([date], data.logs, data.patient)
   const conHora = (a: Alerta) => a.hora ? `${a.titulo} (${a.hora})` : a.titulo
   // Constantes, dolor y boca van en sus propios bloques (con su valor siempre a la vista).
-  const APARTE = /^(Fiebre|37,5|Febrícula|Tensión|Pulso|Saturación|Dolor|Boca:)/
+  const APARTE = /^(Fiebre|37,5|Febrícula|Tensión|Pulso|Saturación|Dolor|Boca:|Piel:|Tripa|Heces:)/
   out.signos = sg.alertas.filter((a) => !APARTE.test(a.titulo)).map((a) => ({ color: a.nivel === 'rojo' ? 'rojo' : 'naranja', texto: conHora(a), detalle: a.detalle }))
   // Vómitos (todos los episodios: los de alarma ya salen en rojo arriba)
   const vom = log.extra?.vomits ?? []
@@ -172,7 +175,10 @@ export function buildParte(date: string, data: DatosParte): Parte {
   if (muc > 0) out.boca.push({ color: muc >= 3 ? 'rojo' : 'naranja', texto: `Llagas o dolor en la boca: ${GRADO[muc] ?? muc}` })
   const BOCA_RE = /llaga|afta|estomatitis|mucositis|boca|labio|enc[ií]a|lengua|garganta|anal|culete|escoc/i
   for (const o of otrosSintomas(log).filter((x) => BOCA_RE.test(x.text))) out.boca.push({ color: o.sev >= 3 ? 'rojo' : 'naranja', texto: `Otro: ${o.text.trim()}`, detalle: ['', 'leve', 'moderado', 'intenso'][o.sev] })
-  const sintomasMarcados = Object.keys(log.symptoms ?? {}).length > 0 || !!log.extra?.symptoms_ok
+  // 0.51.0 · Signos de la boca marcados en su recuadro.
+  const rb = resumenBoca(log)
+  if (rb.signos.length) out.boca.push({ color: rb.alerta ? 'naranja' : 'gris', texto: `Boca: ${rb.signos.join(', ')}` })
+  const sintomasMarcados = Object.keys(log.symptoms ?? {}).length > 0 || !!log.extra?.symptoms_ok || rb.signos.length > 0
   if (!out.boca.length) out.boca.push(sintomasMarcados ? { color: 'verde', texto: 'Sin llagas ni dolor en la boca' } : { color: 'gris', texto: 'Boca: síntomas sin revisar' })
   out.boca.push(revisada === true ? { color: 'verde', texto: 'Boca revisada ✓' } : revisada === 'x' ? { color: 'naranja', texto: 'Boca no revisada' } : revisada === 'np' ? { color: 'gris', texto: 'Revisión de boca: no precisa' } : { color: 'naranja', texto: 'Revisión de boca sin marcar' })
 
@@ -210,11 +216,24 @@ export function buildParte(date: string, data: DatosParte): Parte {
   else if (log.stools_n === 0) out.deposiciones = { color: 'verde', texto: 'Sin deposición' }
   else {
     const fuera = tipos.some((b) => b <= 2 || b >= 5)
+    const rh = resumenHeces(log)
     out.deposiciones = {
-      color: fuera ? 'naranja' : 'verde',
+      color: rh.colorAlerta ? 'rojo' : fuera || rh.senales.length ? 'naranja' : 'verde',
       texto: `${log.stools_n} ${log.stools_n === 1 ? 'deposición' : 'deposiciones'}${tipos.length ? ` · Bristol ${tipos.join(', ')}` : ''}${color && log.stool_color !== 'normal' ? ` · ${color}` : ''}`,
+      detalle: rh.senales.length ? rh.senales.join(', ') : undefined,
     }
   }
+  // 0.51.0 · Tripa hinchada (nivel, desde cuándo, con qué comida), dolor de tripa por zonas y otros signos de la digestión.
+  const rt = resumenTripa(log)
+  if (rt.nivel > 0 || rt.zonas.length) {
+    const det = [rt.zonas.length ? `dolor: ${rt.zonas.join(', ')}` : '', rt.comidas.length || rt.alimento ? `lo relacionan con ${[...rt.comidas, rt.alimento].filter(Boolean).join(', ')}` : ''].filter(Boolean).join(' · ')
+    out.signos.push({ color: rt.nivel >= 3 ? 'rojo' : 'naranja', texto: rt.nivel > 0 ? `Tripa hinchada: ${rt.nivel}/4 (${rt.nivelTxt})${rt.desde ? ` desde las ${rt.desde}` : ''}` : 'Dolor de tripa', detalle: det || undefined })
+  }
+  if (rt.digestion.length) out.signos.push({ color: 'gris', texto: `Digestión: ${rt.digestion.join(', ')}` })
+  const rp = resumenPiel(log)
+  if (rp.signos.length) out.signos.push({ color: rp.sev >= 3 ? 'rojo' : rp.alerta || rp.sev >= 2 ? 'naranja' : 'gris', texto: `Piel: ${rp.signos.join(', ')}`, detalle: rp.donde })
+  const ru = resumenUnas(log)
+  if (ru?.length) out.signos.push({ color: 'gris', texto: `Uñas: ${ru.join(', ')}` })
 
   // ---------- Medicación de rescate ----------
   const intakesDia = data.intakes.filter((i) => i.date === date && !i.deleted_at)
@@ -244,6 +263,10 @@ export function buildParte(date: string, data: DatosParte): Parte {
   const meta = tomasMetaDelDia(log, data.cycles, date)
   const hechas = tomasHechas(log)
   out.nutricion.push({ color: hechas >= meta ? 'verde' : hechas >= meta - 1 ? 'naranja' : 'rojo', texto: `Ingestas: ${hechas} de ${meta}` })
+  // 0.51.0 · Hambre del día y por qué no terminó las ingestas.
+  const hb = hambre(log)
+  if (hb) out.nutricion.push({ color: hb.v <= 1 ? 'naranja' : 'verde', texto: `Hambre: ${hb.txt}` })
+  for (const x of motivosNoTermina(log)) out.nutricion.push({ color: 'naranja', texto: `${x.toma}: ${x.cuanto}`, detalle: x.motivos.length ? x.motivos.join(', ') : 'sin motivo marcado' })
 
   const cena = log.meals.find((m) => m.slot === 'cena')
   const cenaFin = cena && tomada(cena) ? finDe(cena) : null

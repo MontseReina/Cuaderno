@@ -2,6 +2,7 @@
 // Diseño aprobado por Montserrate (propuesta v4). Solo días cerrados, igual que el resto del informe.
 // Signos y síntomas: rangos aceptados el 27/09/2026 (los mismos del informe anterior).
 import type { DailyLog, ExerciseSession, Patient, VitalEntry } from '../store/types'
+import { resumenBoca, resumenPiel, resumenTripa } from './digestion'
 import { addDays, todayStr } from './dates'
 import { STOOL_COLORS, SYMPTOMS, VOMIT_KINDS, WALK_AID, WALK_STOP } from './catalogs'
 import { temperaturasApuntadas, TEMPS_DIA } from './avisos'
@@ -95,11 +96,18 @@ export function buildSignos(days: string[], logs: DailyLog[], patient?: Patient)
     if (l?.stool_color === 'oscuro' || l?.stool_color === 'sangre' || l?.stool_color === 'palido') add('rojo', d, `Heces: ${STOOL_COLORS.find((x) => x.key === l.stool_color)?.label.toLowerCase()}`)
     const diarrea = tiposBristol(l).some((b) => b >= 6) && (l?.stools_n ?? 0) >= 3
     if (diarrea) add((tmax ?? 0) >= RANGOS_SIGNOS.fiebre ? 'rojo' : 'ambar', d, (tmax ?? 0) >= RANGOS_SIGNOS.fiebre ? 'Diarrea con fiebre' : 'Diarrea')
+    // 0.51.0 · Boca, piel y tripa (a vigilar). Los títulos empiezan por «Boca:», «Piel:» y «Tripa» para que el parte los ponga en su bloque.
+    const rb = resumenBoca(l)
+    if (rb.alerta) add('ambar', d, `Boca: ${rb.signos.join(', ')}`)
+    const rp = resumenPiel(l)
+    if (rp.alerta || rp.sev >= 2) add(rp.sev >= 3 ? 'rojo' : 'ambar', d, `Piel: ${rp.signos.join(', ') || ['', 'leve', 'moderada', 'intensa'][rp.sev]}`, undefined, rp.donde)
+    const rt = resumenTripa(l)
+    if (rt.nivel >= 3) add('ambar', d, `Tripa muy hinchada (${rt.nivel}/4)`, rt.desde, rt.zonas.length ? `dolor: ${rt.zonas.join(', ')}` : undefined)
     // Flemas
     if (l?.extra?.phlegm_color === 'verde' || l?.extra?.phlegm_color === 'rojo') add('rojo', d, `Flemas ${l.extra.phlegm_color === 'rojo' ? 'con sangre' : 'verdes'}`)
     // Síntomas (0–3): intensos de los que avisan → rojo; moderados → ámbar. Náuseas y vómitos van en Tolerancia.
     for (const [k, v] of Object.entries(l?.symptoms ?? {})) {
-      if (k === 'nauseas' || k === 'vomitos' || k === 'fiebre') continue
+      if (k === 'nauseas' || k === 'vomitos' || k === 'fiebre' || k === 'piel' || k === 'distension') continue // piel y tripa: arriba, con su detalle (0.51.0)
       const def = SYMPTOMS.find((s) => s.key === k)
       const label = def?.label ?? k.replace(/^dx_/, '').replace(/_/g, ' ')
       if (v >= 3 && def?.redAt3) add('rojo', d, `${label}: intenso`)
