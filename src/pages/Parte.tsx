@@ -6,7 +6,7 @@ import { menuActivo } from '../domain/menu'
 import { buildParte, fechaLarga, PUNTO, type DatosParte, type Linea, type RescateFila } from '../domain/parte'
 import { DIA_MAX, DIA_MIN, META_PRINCIPAL } from '../domain/proteina'
 
-/** 0.50.0 · Parte del día (llega a las 8:00 del día siguiente). Pedido de Montserrate, 19/11/2026. */
+/** 0.50.0 · Parte del día (llega a las 9:00 del día siguiente). Pedido de Montserrate, 19/11/2026. */
 const ESTADO: Record<RescateFila['estado'], string> = { dada: 'Dado', np: 'No precisó', no_dada: 'No dado', sin_marcar: 'Sin marcar' }
 
 function Lineas({ xs }: { xs: Linea[] }) {

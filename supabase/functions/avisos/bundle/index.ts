@@ -2943,7 +2943,7 @@ function avisoAyuno(d, ahora, yaMandados) {
 function tareasALaHora(ahora) {
 	const out = [];
 	const entre = (a, b) => ahora >= a && ahora < b;
-	if (entre("08:00", "09:30")) out.push({ tipo: "parte" });
+	if (entre("09:00", "10:30")) out.push({ tipo: "parte" });
 	if (entre("12:00", "12:45")) out.push({
 		tipo: "momento",
 		momento: "12"

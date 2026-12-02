@@ -138,7 +138,7 @@ export default function Avisos() {
               <fieldset className="small" style={{ border: 0, padding: 0, margin: '.3rem 0 .6rem' }}>
                 <legend><strong>Qué recibe este móvil</strong></legend>
                 <label style={{ display: 'block' }}><input type="radio" name="perfil" checked={perfilActual === 'cuidador'} disabled={ocupado} onChange={() => elegirPerfil('cuidador')} /> Todos los avisos: recordatorios del día y parte de la mañana</label>
-                <label style={{ display: 'block' }}><input type="radio" name="perfil" checked={perfilActual === 'parte'} disabled={ocupado} onChange={() => elegirPerfil('parte')} /> Solo el parte de la mañana (8:00)</label>
+                <label style={{ display: 'block' }}><input type="radio" name="perfil" checked={perfilActual === 'parte'} disabled={ocupado} onChange={() => elegirPerfil('parte')} /> Solo el parte de la mañana (9:00)</label>
               </fieldset>
               <div className="row wrap" style={{ gap: '.5rem' }}>
                 {!activo && <button className="btn" disabled={ocupado} onClick={activar}>Activar avisos en este móvil</button>}
@@ -169,7 +169,7 @@ export default function Avisos() {
         <h3>Qué avisos llegan</h3>
         <table className="tabla-avisos small">
           <tbody>
-            <tr><td><strong>8:00</strong></td><td>Parte del día anterior (ya cerrado): signos en naranja y rojo, medicación de rescate, ayuno, proteína, ingestas, líquidos, descanso y lo que quedó sin rellenar. Lo reciben todos, también los móviles con «Solo el parte». Al tocarlo se abre en Huma</td></tr>
+            <tr><td><strong>9:00</strong></td><td>Parte del día anterior (ya cerrado): signos en naranja y rojo, medicación de rescate, ayuno, proteína, ingestas, líquidos, descanso y lo que quedó sin rellenar. Lo reciben todos, también los móviles con «Solo el parte». Al tocarlo se abre en Huma</td></tr>
             <tr><td><strong>9:00 a 20:00</strong></td><td>Cada hora en punto: ejercicios de la mano de Unai (primero movilizar los dedos, luego la bola). No llega si esa ronda ya está marcada en Ejercicio. También en el hospital</td></tr>
             <tr><td><strong>12:00</strong></td><td>Agua (unos 500 ml), tomas, temperatura de la mañana y peso si lleva {DIAS_SIN_PESO} días sin pesarle</td></tr>
             <tr><td><strong>16:00</strong></td><td>Agua (unos 900 ml) y tomas</td></tr>

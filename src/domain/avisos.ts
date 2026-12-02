@@ -57,7 +57,7 @@ export const AYUNO_MAX_AVISO_H = 12
 /** Hora a partir de la que se pueden mandar los avisos de ayuno (para no despertar a nadie). */
 export const AYUNO_DESDE = '07:00'
 /** 0.50.0 · Hora del parte de la mañana (Montserrate, 19/11/2026). */
-export const PARTE_HORA = '08:00'
+export const PARTE_HORA = '09:00' // 0.51.1: antes 08:00 (cambio pedido por Montserrate el 02/12/2026)
 /** Perfil de cada móvil: «cuidador» recibe todo (recordatorios del día y parte); «parte» solo el parte de la mañana
  *  (y, cuando estén, los avisos de tendencia). Montserrate: solo el parte (19/11/2026). */
 export type PerfilAvisos = 'cuidador' | 'parte'
@@ -441,7 +441,7 @@ export function tareasALaHora(ahora: string): Tarea[] {
   const out: Tarea[] = []
   const entre = (a: string, b: string) => ahora >= a && ahora < b
   // 0.50.0 · Parte de la mañana del día anterior (ya cerrado a las 00:00) para los tres destinatarios.
-  if (entre(PARTE_HORA, '09:30')) out.push({ tipo: 'parte' })
+  if (entre(PARTE_HORA, '10:30')) out.push({ tipo: 'parte' })
   if (entre('12:00', '12:45')) out.push({ tipo: 'momento', momento: '12' })
   if (entre('16:00', '16:45')) out.push({ tipo: 'momento', momento: '16' })
   if (entre('19:00', '19:45')) out.push({ tipo: 'momento', momento: '19' })

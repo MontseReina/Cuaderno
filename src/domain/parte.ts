@@ -1,6 +1,6 @@
 /** 0.50.0 · Parte de la mañana (pedido de Montserrate, 19/11/2026).
  *
- *  La familia rellena el registro por la noche, antes del cierre de las 00:00. A las 8:00 del día siguiente llega a
+ *  La familia rellena el registro por la noche, antes del cierre de las 00:00. A las 9:00 del día siguiente llega a
  *  Montserrate, Estefanía y Roberto un parte del día anterior, ya cerrado:
  *   - constantes (temperatura, tensión, pulso, saturación) y dolor, siempre con su valor (0.50.1);
  *   - boca y mucosas: llagas, estomatitis o cualquier lesión de mucositis, también leve, y si se revisó la boca (0.50.1);
@@ -344,7 +344,7 @@ export function buildParte(date: string, data: DatosParte): Parte {
   return out
 }
 
-/** Título y texto del aviso de las 8:00 (corto: el detalle está en la app). */
+/** Título y texto del aviso de las 9:00 (corto: el detalle está en la app). */
 export function avisoParte(p: Parte): { title: string; body: string } {
   const title = `Huma · Parte del ${fechaCorta(p.date)} 🌅`
   if (p.sinDatos) return { title, body: 'Ayer no se registró nada en Huma.' }
