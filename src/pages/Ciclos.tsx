@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { currentPatientId, remove, save, useRows } from '../store'
 import type { Cycle, Drug, MedRow } from '../store/types'
 import { DRUG_LABELS, DRUG_WATCH, NAUSEA_LABELS, PROTOCOL_34, ROUTE_LABELS } from '../domain/catalogs'
-import { cumulativeDoses, DOSE_THRESHOLDS, hasCorticoid } from '../domain/cycle'
+import { cumulativeDoseStatus, DOSE_THRESHOLDS, hasCorticoid, sinDosis } from '../domain/cycle'
 import { addDays, fmtDate, fmtWall, hoursBetween, toLocalInput, todayStr } from '../domain/dates'
 import { sesionesTratamiento, type Sesion } from '../domain/fases'
 import { resumenDeCiclo } from '../domain/nausea'
@@ -25,7 +25,8 @@ function suggestNumber(cycles: Cycle[], c: Partial<Cycle>) {
 export default function Ciclos() {
   const cycles = useRows('cycles').sort((a, b) => b.planned_date.localeCompare(a.planned_date))
   const [editing, setEditing] = useState<Partial<Cycle> | null>(null)
-  const acc = cumulativeDoses(cycles)
+  const acc = cumulativeDoseStatus(cycles, todayStr())
+  const fmtNum = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 })
   const patient = useRows('patients')[0]
   const logs = useRows('daily_logs')
   // Sesiones del protocolo que aún no están en Tratamiento: fecha de la hoja (miércoles). Al registrarlas se pone la fecha definitiva.
@@ -75,12 +76,17 @@ export default function Ciclos() {
       {Object.keys(acc).length > 0 && (
         <div className="card tight accent">
           <strong>Dosis acumulada</strong>
+          <div className="muted small">Solo suma las dosis que constan en el informe de alta. Los ciclos sin dosis en el informe no se suman y salen abajo.</div>
           {Object.entries(acc).map(([d, v]) => {
             const th = DOSE_THRESHOLDS[d]
             return (
-              <div key={d} className="small">
-                {DRUG_LABELS[d] ?? d}: <strong>{v} mg/m²</strong>
-                {th && v >= th.warn && <span className="tag ambar" style={{ marginLeft: '.4rem' }}>{th.label}</span>}
+              <div key={d} className="small" style={{ marginTop: '.3rem' }}>
+                {DRUG_LABELS[d] ?? d}: <strong>{fmtNum(v.sum)} mg/m²</strong>{d === 'MTX' && v.sum > 0 ? ` (${fmtNum(v.sum / 1000)} g/m²)` : ''}
+                {' '}· {v.counted.length} ciclo{v.counted.length === 1 ? '' : 's'} con dosis{v.counted.length ? ` (${v.counted.map((c) => c.number).join(', ')})` : ''}
+                {th && v.sum >= th.warn && <span className="tag ambar" style={{ marginLeft: '.4rem' }}>{th.label}</span>}
+                {v.missing.map((c) => (
+                  <div key={c.id} style={{ color: 'var(--red)' }}>⚠ {DRUG_LABELS[d] ?? d}: falta dosis del ciclo {c.number} ({fmtDate(c.planned_date)}) · no consta en el informe</div>
+                ))}
               </div>
             )
           })}
@@ -114,6 +120,7 @@ export default function Ciclos() {
             {c.delay_days ? ` · Retraso ${c.delay_days} d (${c.delay_reason || 'sin motivo'})` : c.delay_days === 0 ? ' · Sin retraso' : ''}
           </div>
           {c.actual_dose && <div className="small">Dosis real: {c.actual_dose}</div>}
+          {sinDosis(c, todayStr()).map((d) => <div key={d} className="small" style={{ color: 'var(--red)' }}>⚠ {DRUG_LABELS[d] ?? d}: sin dosis (no consta en el informe) · no suma en el acumulado</div>)}
           {c.rescue?.substance && <div className="small">Rescate: {c.rescue.substance} {c.rescue.start ? `desde ${fmtWall(c.rescue.start)}` : ''} {c.rescue.end ? `hasta ${fmtWall(c.rescue.end)}` : '(en curso)'}</div>}
           {(() => { const r = resumenDeCiclo(c, logs, todayStr()); return r ? <div className="small">Náuseas: aguda {r.aguda.dias ? `${r.aguda.completos}/${r.aguda.dias}` : '—'} · retardada {r.retardada.dias ? `${r.retardada.completos}/${r.retardada.dias}` : '—'} días con control completo{r.rescates ? ` · ${r.rescates} rescate${r.rescates > 1 ? 's' : ''}` : ''}</div> : null })()}
         </div>
@@ -242,7 +249,7 @@ function CycleForm({ initial, cycles, onClose }: { initial: Partial<Cycle>; cycl
             <div className="grid2">
               {(c.drugs ?? []).filter((d) => d !== 'MTP' && d !== 'OTRO').map((d) => (
                 <label key={d} className="field"><span>{DRUG_LABELS[d]}</span>
-                  <input type="number" inputMode="decimal" value={c.actual_dose_mg_m2?.[d] ?? ''} onChange={(e) => set('actual_dose_mg_m2', { ...(c.actual_dose_mg_m2 ?? {}), [d]: Number(e.target.value) })} />
+                  <input type="number" inputMode="decimal" value={c.actual_dose_mg_m2?.[d] ?? ''} onChange={(e) => { const m = { ...(c.actual_dose_mg_m2 ?? {}) }; if (e.target.value === '') delete m[d]; else m[d] = Number(e.target.value); set('actual_dose_mg_m2', m) }} placeholder="Solo si consta en el informe" />
                 </label>
               ))}
             </div>

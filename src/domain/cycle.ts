@@ -166,6 +166,30 @@ export function cumulativeDoses(cycles: Cycle[]): Record<string, number> {
   }
   return acc
 }
+/** 0.52.0 · Montserrate, 03/12/2026: solo cuenta lo que pone el informe de alta; no se rellena ninguna dosis por nuestra cuenta.
+ *  Por fármaco: lo sumado y los ciclos ya administrados que no tienen dosis apuntada («falta dosis del ciclo X»).
+ *  Administrado = tiene inicio real o su fecha prevista ya ha pasado. Una dosis vacía o 0 cuenta como «sin dosis». */
+export const DOSE_DRUGS = ['MTX', 'CDDP', 'ADM', 'HDIFO'] as const
+export function cumulativeDoseStatus(cycles: Cycle[], today: string) {
+  const out: Record<string, { sum: number; counted: Cycle[]; missing: Cycle[] }> = {}
+  const sorted = [...cycles].sort((a, b) => (a.start_at ?? a.planned_date).localeCompare(b.start_at ?? b.planned_date))
+  for (const c of sorted) {
+    const given = !!c.start_at || (c.planned_date ?? '').slice(0, 10) < today
+    if (!given) continue
+    for (const d of c.drugs ?? []) {
+      if (!(DOSE_DRUGS as readonly string[]).includes(d)) continue
+      const e = (out[d] ??= { sum: 0, counted: [], missing: [] })
+      const v = c.actual_dose_mg_m2?.[d]
+      if (v && v > 0) { e.sum += v; e.counted.push(c) } else e.missing.push(c)
+    }
+  }
+  return out
+}
+export function sinDosis(c: Cycle, today: string): string[] {
+  const given = !!c.start_at || (c.planned_date ?? '').slice(0, 10) < today
+  if (!given) return []
+  return (c.drugs ?? []).filter((d) => (DOSE_DRUGS as readonly string[]).includes(d) && !(c.actual_dose_mg_m2?.[d] && c.actual_dose_mg_m2[d] > 0))
+}
 export const DOSE_THRESHOLDS: Record<string, { warn: number; label: string }> = {
   ADM: { warn: 360, label: 'Antraciclina: umbral clásico de cardiotoxicidad 450-500 mg/m²' },
   CDDP: { warn: 480, label: 'Cisplatino: vigilancia renal y auditiva intensiva' },
