@@ -50,15 +50,24 @@ export class SupabaseBackend implements Backend {
 
   private async load<T extends TableName>(table: T): Promise<string | null> {
     try {
-      const q = this.client.from(table).select('*')
-      const { data, error } = table === 'profiles' ? await q : await q.is('deleted_at', null)
-      if (error) {
-        console.error('Error cargando', table, error.message)
-        if (OPTIONAL_TABLES.includes(table)) { this.faltan.add(table); this.cache.set(table, []); return null }
-        return error.message
+      // 0.52.1: Supabase devuelve como máximo 1.000 filas por consulta. Las tomas pasaron de 1.000 a finales de
+      // noviembre y las más recientes dejaron de cargarse: parecía que no se guardaban y, al volver a marcarlas, el
+      // servidor las rechazaba por repetidas y el ✓ desaparecía. Ahora se carga por páginas, ordenado por id.
+      const PAGINA = 1000
+      const filas: Row<T>[] = []
+      for (let desde = 0; ; desde += PAGINA) {
+        const q = this.client.from(table).select('*').order('id').range(desde, desde + PAGINA - 1)
+        const { data, error } = table === 'profiles' ? await q : await q.is('deleted_at', null)
+        if (error) {
+          console.error('Error cargando', table, error.message)
+          if (OPTIONAL_TABLES.includes(table)) { this.faltan.add(table); this.cache.set(table, []); return null }
+          return error.message
+        }
+        filas.push(...((data ?? []) as Row<T>[]))
+        if (!data || data.length < PAGINA) break
       }
       this.faltan.delete(table)
-      this.cache.set(table, (data ?? []) as Row<T>[])
+      this.cache.set(table, filas)
       return null
     } catch (e) {
       console.error('Error cargando', table, e)
