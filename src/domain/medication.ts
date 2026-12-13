@@ -1,4 +1,5 @@
-import type { Cycle, Intake, Product } from '../store/types'
+import type { Cycle, DailyLog, Intake, Product } from '../store/types'
+import { MOUTH_SIGNS } from './catalogs'
 import { afterChemoGate, cycleContext, type CycleContext } from './cycle'
 import { backend } from '../store'
 
@@ -28,6 +29,21 @@ export function trafficWindow(ctx: CycleContext, date: string): TrafficWindow | 
   return ctx.nadir ? 'nadir' : null
 }
 
+/** 0.53.0 · «Solo si…» ligado a un signo de la boca (p. ej. «hay herpes activo»): la toma se activa sola el día en que
+ *  ese signo está marcado en Signos y síntomas → Boca. Sin signo reconocible, sigue siendo a criterio de la familia. */
+export function condicionSigno(p: Product): (typeof MOUTH_SIGNS)[number] | undefined {
+  if (!p.condition) return undefined
+  const c = p.condition.toLowerCase()
+  return MOUTH_SIGNS.find((s) => c.includes(s.key.replace(/_/g, ' ')))
+}
+export function condicionActiva(p: Product, date: string, log?: DailyLog | null): boolean {
+  const s = condicionSigno(p)
+  if (!s) return false
+  let l = log
+  if (l === undefined) { try { l = (backend.all('daily_logs') as DailyLog[]).find((x) => x.date === date && !x.deleted_at) } catch { l = null } }
+  return !!l?.extra?.mouth?.[s.key]
+}
+
 export interface MedProgress {
   /** Tomas previstas ese día (sin contar lo que está en rojo, lo de «solo si…» ni lo que aún no toca). */
   planned: number
@@ -47,7 +63,7 @@ export function medicationProgress(products: Product[], intakes: Intake[], cycle
     if (p.end_date && p.end_date <= date) continue
     if (p.start_date && p.start_date > date) continue
     if (!p.moments?.length) continue // a demanda
-    if (p.condition) continue // «solo si hay fatiga»: no es obligatorio
+    if (p.condition && !condicionActiva(p, date)) continue // «solo si hay fatiga»: no es obligatorio (salvo signo marcado, 0.53.0)
     if (p.weekdays?.length && !p.weekdays.includes(dow)) continue
     if (afterChemoGate(p, cycles, date)?.waiting) continue
     if (wk && p.traffic?.[wk] === 'rojo') continue

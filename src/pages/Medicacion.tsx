@@ -7,7 +7,7 @@ import {
   OUTCOME_LABELS, PRESCRIBERS, ROUTE_LABELS, TRAFFIC_LABELS, WEEKDAYS,
 } from '../domain/catalogs'
 import { afterChemoGate, countsFromCycleEnd, cycleContext, finVentanaCiclo } from '../domain/cycle'
-import { trafficWindow } from '../domain/medication'
+import { condicionActiva, condicionSigno, trafficWindow } from '../domain/medication'
 import { fmtDate, fmtWall, todayStr } from '../domain/dates'
 import { DateNav } from '../components/DateNav'
 import { Avisos } from '../components/Avisos'
@@ -41,7 +41,8 @@ export default function Medicacion() {
   const patient = useRows('patients')[0]
   const protocolStart = patient?.protocol_start
   // Rescates de antiemético apuntados hoy en Signos y síntomas (registro de náuseas, 0.25.0).
-  const rescatesHoy = useRows('daily_logs', (l) => l.date === today)[0]?.extra?.nausea?.rescates ?? []
+  const logHoy = useRows('daily_logs', (l) => l.date === today)[0] ?? null
+  const rescatesHoy = logHoy?.extra?.nausea?.rescates ?? []
   const panels = useRows('lab_panels')
   const labResults = useRows('lab_results', (r) => r.analyte === 'plaquetas')
   const [editing, setEditing] = useState<Partial<Product> | null>(null)
@@ -79,7 +80,7 @@ export default function Medicacion() {
   }
   const setReason = async (ex: Intake, reason: string) => { if (!(diaCerrado(today) && !isDemo)) await save('intakes', { ...ex, reason: reason || null }) }
   const markAll = async (m: Moment) => {
-    for (const p of products.filter((x) => x.moments.includes(m) && trafficNow(x) !== 'rojo' && !waiting(x) && !notToday(x) && !x.condition)) {
+    for (const p of products.filter((x) => x.moments.includes(m) && trafficNow(x) !== 'rojo' && !waiting(x) && !notToday(x) && (!x.condition || condicionActiva(x, today, logHoy)))) {
       const ex = intakes.find((i) => i.product_id === p.id && i.moment === m)
       if (!statusOf(ex)) await setStatus(p, m, 'si')
     }
@@ -178,7 +179,7 @@ export default function Medicacion() {
                         <div onClick={() => setEditing(p)} style={{ cursor: 'pointer' }}>
                           {p.name} {t && <span className={'tag ' + t}>{TRAFFIC_LABELS[t]}</span>}
                           {wait && <span className="tag gray">desde {fmtDate(notStarted(p) ? p.start_date! : gateOf(p)!.from)}</span>}
-                          {p.condition && !wait && <span className="tag amarillo">si {p.condition}</span>}
+                          {p.condition && !wait && (condicionActiva(p, today, logHoy) ? <span className="tag rojo">{condicionSigno(p)?.label} marcado: toca darla</span> : <span className="tag amarillo">si {p.condition}{condicionSigno(p) ? ' (se activa al marcarlo en Signos y síntomas)' : ''}</span>)}
                           <div className="meta">{p.dose}{p.lab ? ` · ${p.lab}` : ''}{p.route ? ` · ${ROUTE_LABELS[p.route]}` : ''}</div>
                         </div>
                         {intakes.filter((i) => i.product_id === p.id && i.status === 'no_dada').map((ex) => (
