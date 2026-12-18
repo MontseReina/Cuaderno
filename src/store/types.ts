@@ -260,9 +260,35 @@ export interface DailyExtra {
   stools?: { bristol?: number | null }[]
   /** Registro de náuseas (0.25.0): escala de caras 0-10 por momento, impacto, arcadas y rescates. */
   nausea?: NauseaDia
+  /** 0.55.0 · Circuito de la entrenadora hecho ese día. */
+  circuito?: CircuitoDia
+  /** 0.55.0 · Visto bueno (o bloqueo) de los saltos: vale el último apuntado. */
+  saltos_ok?: SaltosOk
+  /** 0.55.0 · Respiración 4·4·4 (o 4·2·4): minutos del día. */
+  respiracion?: { min?: number; aguanta?: 2 | 4; momento?: 'luz_roja' | 'tras_ejercicio' | 'dormir' | null }
   /** 0.54.0 · Se usó «Igual que ayer» en Signos y síntomas: de qué día se copió y a qué hora. */
   igual_que_ayer?: { from: string; at: string } | null
 }
+
+export interface CircuitoDia {
+  tipo: 'sandwich' | 'aire'
+  /** Pulso en reposo antes de empezar. */
+  reposo?: number | null
+  /** Cómo está antes (claves de ANTES en domain/circuito) o `nada`. */
+  antes?: Record<string, boolean>
+  /** Pasos hechos del sándwich: minutos en la bici, 'abd' = abdominales en su lugar, true = hecho. */
+  pasos?: Record<number, number | true | 'abd'>
+  /** Nombre de cada máquina, por paso. */
+  nombres?: Record<number, string>
+  /** En cuánto bajó de 120 tras cada bici: 0 <1 min · 1 1–1½ · 2 1½–2 · 3 no bajó. */
+  recupera?: Record<number, number>
+  /** Ejercicios del circuito al aire libre. */
+  aire?: Record<string, boolean>
+  despues?: Record<string, boolean>
+  /** Hora a la que se guardó. */
+  guardado?: string
+}
+export interface SaltosOk { quien: string; fecha: string; bloqueado?: boolean }
 
 export type NauseaEfecto = 'si' | 'algo' | 'no'
 /** Dosis extra de antiemético (a demanda) y si ha funcionado a la hora. */
@@ -527,6 +553,8 @@ export interface ExerciseItem {
   load?: string
   series?: ExerciseSerie[]
   note?: string
+  /** 0.55.0 · Lo puso el circuito de la entrenadora (no se escribió a mano). */
+  circuito?: boolean
   /** Aeróbico: pulsaciones medias. */
   hr?: number | null
 }

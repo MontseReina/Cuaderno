@@ -11,6 +11,8 @@ import { confirmar } from '../components/Confirmar'
 import { faseTexto } from '../domain/diaTratamiento'
 import { EFFORT_FACES, WALK_AID, WALK_STOP } from '../domain/catalogs'
 import { MANO_HORAS } from '../domain/avisos'
+import { Circuito, Respiracion } from '../components/Circuito'
+import { pasosHechos, resumenCircuito } from '../domain/circuito'
 
 /** Aviso del tramo del día según el día real tras la última sesión de quimio. */
 function tramo(phase: string, day: number | null, etiqueta?: string | null): string {
@@ -26,6 +28,8 @@ function tramo(phase: string, day: number | null, etiqueta?: string | null): str
 type Kind = 'fuerza' | 'aerobico'
 type View =
   | { v: 'agenda' }
+  | { v: 'circuito' }
+  | { v: 'respiracion' }
   | { v: 'fuerza' }
   | { v: 'ejercicio'; i: number | null }
   | { v: 'aerobico'; edit: string | 'nuevo' | null }
@@ -65,7 +69,7 @@ export default function Ejercicio() {
   const logs = useRows('daily_logs')
   const cycles = useRows('cycles')
   const patient = backend.all('patients')[0]
-  const { draft, set, setExtra, toastNode } = useDailyDraft(date)
+  const { draft, set, setExtra, toastNode, cerrado } = useDailyDraft(date)
   const del = all.filter((s) => s.date === date)
   const fuerzaHoy = del.filter((s) => s.kind === 'fuerza')
   const aeroHoy = del.filter((s) => s.kind === 'aerobico')
@@ -79,10 +83,22 @@ export default function Ejercicio() {
     if (on && draft.extra?.ex_no?.[kind]) { const n = { ...(draft.extra?.ex_no ?? {}) }; delete n[kind]; setExtra({ ex_no: n }) }
   }
 
+  // Plan de la entrenadora (0.55.0): últimas plaquetas hasta ese día y último visto bueno de los saltos.
+  const panels = useRows('lab_panels')
+  const plaq = useRows('lab_results', (r) => r.analyte === 'plaquetas')
+    .map((r) => ({ valor: r.value, fecha: panels.find((p) => p.id === r.panel_id)?.date ?? '' }))
+    .filter((r) => r.fecha && r.fecha <= date).sort((a, b) => b.fecha.localeCompare(a.fecha))[0] ?? null
+  const ultSaltos = [...logs.filter((l) => l.date < date && l.extra?.saltos_ok).sort((a, b) => b.date.localeCompare(a.date)).map((l) => l.extra!.saltos_ok!)]
+  const salto = draft.extra?.saltos_ok ?? ultSaltos[0]
+  const saltos = salto && !salto.bloqueado ? salto : null
+  const plan = { date, draft, set, setExtra, cerrado, onSalir: () => setView({ v: 'agenda' }) }
+
   const props = { date, draft, set, setExtra, setView, limites }
   let body: ReactNode
   if (view.v === 'fuerza' || view.v === 'ejercicio') body = <Fuerza {...props} all={all} sesion={fuerzaHoy[0]} view={view} marcar={marcar} />
   else if (view.v === 'aerobico') body = <Aerobico {...props} all={all} sesiones={aeroHoy} edit={view.edit} marcar={marcar} />
+  else if (view.v === 'circuito') body = <><Cabecera title="Circuito de la entrenadora" date={date} onBack={plan.onSalir} /><Circuito {...plan} phase={ctx.phase} limites={limites} plaquetas={plaq} saltos={saltos} fuerza={fuerzaHoy} aero={aeroHoy} motivos={MOTIVOS} /></>
+  else if (view.v === 'respiracion') body = <><Cabecera title="Respiración" date={date} onBack={plan.onSalir} sub="10 minutos al día, siempre en el mismo momento." /><Respiracion {...plan} /></>
   else if (view.v === 'paseo') body = <Paseo {...props} />
   else if (view.v === 'mano') body = <Mano {...props} />
   else if (view.v === 'funcional') body = <Funcional {...props} />
@@ -165,6 +181,13 @@ function Agenda({ date, draft, setView, all, logs, setDate, aviso, limites, fuer
 
       {aviso && <div className="notice">{aviso}</div>}
 
+      <button type="button" className="circ-hero" onClick={() => setView({ v: 'circuito' })}>
+        <span className="small">Plan de la entrenadora</span>
+        <strong>{[0, 6].includes(new Date(date + 'T12:00').getDay()) && ex.circuito?.tipo !== 'sandwich' || ex.circuito?.tipo === 'aire' ? 'Circuito al aire libre' : 'Circuito sándwich'}</strong>
+        <span>{pasosHechos(ex.circuito) ? `${ex.circuito?.guardado ? '✓ ' : 'A medias · '}${resumenCircuito(ex.circuito)}` : 'Toca para ver cómo está hoy y seguir los pasos'}</span>
+      </button>
+      <Tarjeta ico="re" title="Respiración 4 · 4 · 4" onClick={() => setView({ v: 'respiracion' })}
+        sub="10 minutos, siempre en el mismo momento" badge={(ex.respiracion?.min ?? 0) >= 10 ? '✓' : ex.respiracion?.min ? `${ex.respiracion.min}/10` : 'Falta'} ok={(ex.respiracion?.min ?? 0) >= 10} />
       <Tarjeta ico="fz" title="Fuerza" onClick={() => setView({ v: 'fuerza' })}
         sub={ejercicios.length ? `${plural(ejercicios.length, 'ejercicio', 'ejercicios')}${fzMin ? ` · ${fzMin} min` : ''}` : no.fuerza ? `No se ha hecho · ${no.fuerza}` : 'Sin apuntar'}
         badge={ejercicios.length ? '✓' : no.fuerza ? '✗' : 'Falta'} ok={!!ejercicios.length} />
@@ -202,6 +225,7 @@ function Tarjeta({ ico, title, sub, badge, ok, onClick }: { ico: string; title: 
 const svg = (d: ReactNode) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
 const ICONOS: Record<string, ReactNode> = {
   fz: svg(<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" />),
+  re: svg(<path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7" />),
   ae: svg(<path d="M3 12h4l2-5 4 10 2-5h6" />),
   pa: svg(<><circle cx="13" cy="4" r="2" /><path d="M10 21l2-7 3 3v4M9 11l3-3 3 3 3 1M12 8l-1 6" /></>),
   cf: svg(<path d="M4 20h4v-4h4v-4h4V8h4" />),

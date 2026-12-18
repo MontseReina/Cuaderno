@@ -1,3 +1,4 @@
+import { alertasEjercicio } from './circuito'
 import type { Cycle, DailyLog, Diagnosis, MedRow, OtherSymptom } from '../store/types'
 import { addDays, diffDays, nowLocalInput, todayStr, wallClock } from './dates'
 import { DRUG_LABELS, SYMPTOMS, type SymptomDef } from './catalogs'
@@ -122,12 +123,17 @@ export function dailyTraffic(log: DailyLog | undefined, prev: DailyLog[], ctx: C
   if (log.urine_color != null && log.urine_color >= 6) red.push('Orina marrón o rojiza')
   if ((s['mucositis'] ?? 0) >= 2 && (log.fluids_total_ml ?? 999) < 300) red.push('Dolor de boca y apenas bebe')
 
+  // 0.55.0 · Lo que ha notado antes o durante el ejercicio (plan de la entrenadora).
+  const ej = alertasEjercicio(log)
+  red.push(...ej.rojo)
+
   // Otros síntomas escritos a mano: suman a la puntuación y siempre se ponen a vigilar (ámbar).
   const otros = otrosSintomas(log)
   for (const o of otros) score += o.sev
   if (red.length) return { level: 'rojo', reasons: [...red, ...otros.map((o) => `Otro síntoma: ${otroSintomaTexto(o)}`)], score }
   for (const o of otros) reasons.push(`Otro síntoma a vigilar: ${otroSintomaTexto(o)}`)
 
+  reasons.push(...ej.ambar)
   const moderate = symptomDefs.filter((d) => (s[d.key] ?? 0) === 2).length
   if (moderate >= 2) reasons.push(`${moderate} síntomas moderados el mismo día`)
   if (score >= 6) reasons.push(`Suma de síntomas alta (${score})`)

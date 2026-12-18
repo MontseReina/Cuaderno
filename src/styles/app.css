@@ -794,3 +794,42 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .igual-ayer { display: grid; gap: .4rem; }
 .igual-ayer-btn { width: 100%; min-height: 3rem; font-size: 1.05rem; }
 .igual-ayer .notice { margin: .2rem 0 0; }
+
+/* 0.55.0 · Plan de la entrenadora: circuito y respiración */
+.ej-ico.re { background: var(--green); }
+.circ-hero { display: flex; flex-direction: column; gap: .2rem; width: 100%; text-align: left; background: var(--primary); color: #FFFAF2; border: none; border-radius: 16px; padding: 1rem; margin-bottom: .55rem; cursor: pointer; }
+.circ-hero strong { font-family: var(--font-title); font-size: 1.7rem; font-weight: 600; line-height: 1.1; }
+.circ .card, .circ .notice { margin-top: .7rem; margin-bottom: 0; }
+.circ-h { margin: 0 0 .5rem; font-size: 1.4rem; }
+.circ-dato { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .2rem 0; }
+.circ-dato input { width: 6.5rem; flex: none; min-height: 2.75rem; text-align: center; font-weight: 700; }
+.circ-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; margin-top: .5rem; }
+.circ-dos .ancho { grid-column: 1 / -1; }
+.circ-dos .btn { min-height: 2.9rem; font-weight: 700; padding: .4rem; }
+.circ-lista { display: grid; gap: .45rem; margin-top: .5rem; }
+.circ-lista .ej-sino { text-align: left; padding: .5rem .8rem; }
+.circ .ej-sino.mal { background: #F5D9D5; border-color: var(--red); color: #181818; }
+.circ .ej-sino.ojo { background: #FBECCC; border-color: #A87614; color: #181818; }
+.circ-sem { display: flex; flex-direction: column; gap: .15rem; border-radius: 12px; padding: .7rem .8rem; margin-top: .7rem; color: #fff; background: var(--green); }
+.circ-sem.sin_revisar { background: #EFEAE0; color: var(--text); }
+.circ-sem.suave { background: #80590F; }
+.circ-sem.no { background: #A33228; }
+.circ-paso { border-top: 1px solid var(--line); padding: .6rem 0; display: grid; gap: .5rem; }
+.circ-paso.toca { background: #F3F0E8; border-radius: 12px; border-top: none; padding: .7rem; }
+.circ-paso-cab { display: flex; align-items: center; gap: .6rem; }
+.circ-paso-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.circ-paso-txt span { font-size: .88rem; color: var(--muted); }
+.circ-paso.hecho .ej-num { background: var(--fz); border-color: var(--fz); color: #FFFAF2; }
+.circ-paso.toca.bici .ej-num { background: var(--ae); border-color: var(--ae); color: #fff; }
+.circ-paso .btn.block { min-height: 3rem; font-weight: 800; }
+.circ-pausa { background: #EAF1F1; border-radius: 12px; padding: .7rem; display: grid; gap: .5rem; }
+.circ-crono { font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.circ-barra { height: 12px; border-radius: 6px; background: #fff; overflow: hidden; }
+.circ-barra div { height: 100%; background: var(--green); }
+.circ-barra div.tarde { background: var(--ae); }
+.resp-marco { display: flex; align-items: center; justify-content: center; height: 250px; }
+.resp-bola { width: 170px; height: 170px; border-radius: 50%; background: var(--green); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform 4s ease-in-out; box-shadow: 0 0 0 18px var(--primary-soft); }
+.resp-bola strong { font-size: 2.8rem; line-height: 1; }
+.resp-bola.f0, .resp-bola.f1 { transform: scale(1.22); }
+.resp-bola.f2 { transform: scale(.8); }
+@media (prefers-reduced-motion: reduce) { .resp-bola { transition: none; transform: none !important; } }

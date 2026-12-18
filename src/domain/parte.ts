@@ -21,6 +21,7 @@
  *  Es puro (sin base de datos): lo usan la app (pantalla «Partes del día») y la función del servidor que lo manda. */
 import type { Cycle, DailyLog, Intake, MenuData, Patient, Product, VitalEntry, WeightEntry } from '../store/types'
 import { addDays } from './dates'
+import { alertasEjercicio, pasosHechos, resumenCircuito } from './circuito'
 import { AYUNO_MAX_H, LOCATIONS, PREVENTIVE, STOOL_COLORS, TOMAS, URINE_LABELS } from './catalogs'
 import { hambre, motivosNoTermina, resumenBoca, resumenHeces, resumenPiel, resumenTripa, resumenUnas } from './digestion'
 import { buildSignos, RANGOS_SIGNOS, type Alerta } from './informeSignosEjercicio'
@@ -328,6 +329,12 @@ export function buildParte(date: string, data: DatosParte): Parte {
   }
   const mano = MANO_HORAS.filter((h) => log.extra?.mano?.[h]).length
   out.otros.push({ color: mano >= MANO_HORAS.length / 2 ? 'verde' : mano > 0 ? 'naranja' : 'gris', texto: `Ejercicios de la mano: ${mano} de ${MANO_HORAS.length} rondas` })
+  // 0.55.0 · Circuito de la entrenadora y respiración.
+  const ej = alertasEjercicio(log)
+  for (const t of ej.rojo) out.signos.push({ color: 'rojo', texto: t })
+  for (const t of ej.ambar) out.signos.push({ color: 'naranja', texto: t })
+  if (pasosHechos(log.extra?.circuito)) out.otros.push({ color: 'verde', texto: resumenCircuito(log.extra?.circuito) })
+  if (log.extra?.respiracion?.min) out.otros.push({ color: log.extra.respiracion.min >= 10 ? 'verde' : 'naranja', texto: `Respiración: ${log.extra.respiracion.min} de 10 min` })
   if (enCasa(log)) {
     const princ = PRINCIPALES.filter((s) => tomada(log.meals.find((m) => m.slot === s)))
     if (princ.length) {

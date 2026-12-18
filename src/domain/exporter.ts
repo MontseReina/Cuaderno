@@ -2,6 +2,7 @@ import { backend } from '../store'
 import { ayunoDeCiclo, textoAyuno } from './ayunoAnalitica'
 import { TABLE_NAMES, type TableName } from '../store/types'
 import { addDays, fmtDate, todayStr } from './dates'
+import { alertasEjercicio, pasosHechos, resumenCircuito } from './circuito'
 import { corticoidText, cycleContext, dailyTraffic, hasCorticoid, isCisplatinDay, otroSintomaTexto, otrosSintomas, symptomsForToday } from './cycle'
 import { hambre, motivosNoTermina, resumenBoca, resumenHeces, resumenPiel, resumenTripa, resumenUnas } from './digestion'
 import { ANALYTES, BLOCK_LABELS, DRUG_LABELS, FEVER_CAUSES, GAS_KINDS, STOOL_COLORS, FRACTION_LABELS, MODE_LABELS, PREVENTIVE, SEVERITY_LABELS, SYMPTOMS, VOMIT_KINDS } from './catalogs'
@@ -12,7 +13,7 @@ import { controlDelDia, faseNausea, nauseaMax, resumenDeCiclo } from './nausea'
 import { tiposBristol } from './deposiciones'
 import { resumenEjercicio } from './ejercicio'
 
-export const APP_VERSION = '0.54.0'
+export const APP_VERSION = '0.55.0'
 export const SCHEMA_VERSION = 1
 const LAST_EXPORT_KEY = 'cuaderno-last-export'
 
@@ -274,6 +275,10 @@ export function buildAiReport(from: string, to: string): string {
     const mvN = ['desayuno', 'comida', 'cena'].filter((k) => mvA[k as 'desayuno']).length
     const noTxt = Object.entries(l.extra?.ex_no ?? {}).filter(([, m]) => m).map(([k, m]) => `${k === 'fuerza' ? 'fuerza' : 'aeróbico'} no se hizo (${m})`).join(', ')
     if (act.length || l.activity_min || l.steps || fuTxt || mvN || noTxt) L.push(`- Actividad: ${act.join(', ')}${l.activity_min ? ` · ${l.activity_min} min` : ''}${l.steps ? ` · ${l.steps} pasos` : ''}${mvN ? ` · se movió después de ${mvN} de 3 comidas` : ''}${noTxt ? ` · ${noTxt}` : ''}${fuTxt ? ` · capacidad funcional: ${fuTxt}` : ''}`)
+    const cir = pasosHechos(l.extra?.circuito) ? resumenCircuito(l.extra?.circuito) : ''
+    const aEj = alertasEjercicio(l)
+    const ejTxt = [cir, l.extra?.respiracion?.min ? `respiración ${l.extra.respiracion.min} min` : '', ...aEj.rojo, ...aEj.ambar].filter(Boolean).join(' · ')
+    if (ejTxt) L.push(`- Plan de la entrenadora: ${ejTxt}`)
     const ev = events.filter((e) => e.start_at.slice(0, 10) === l.date)
     if (ev.length) L.push(`- Agenda: ${ev.map((e) => `${e.title} (${e.type}, ${e.status})`).join('; ')}`)
     const td = todos.filter((t) => t.done_at!.slice(0, 10) === l.date)
