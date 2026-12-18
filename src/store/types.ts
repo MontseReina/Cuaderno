@@ -260,6 +260,8 @@ export interface DailyExtra {
   stools?: { bristol?: number | null }[]
   /** Registro de náuseas (0.25.0): escala de caras 0-10 por momento, impacto, arcadas y rescates. */
   nausea?: NauseaDia
+  /** 0.54.0 · Se usó «Igual que ayer» en Signos y síntomas: de qué día se copió y a qué hora. */
+  igual_que_ayer?: { from: string; at: string } | null
 }
 
 export type NauseaEfecto = 'si' | 'algo' | 'no'

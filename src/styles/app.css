@@ -789,3 +789,8 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .big-faces button .emo { font-size: 1.9rem; line-height: 1; }
 .big-faces button.on { border-color: var(--primary); background: var(--primary-soft); font-weight: 700; }
 .nutri-motivos { margin-top: .4rem; }
+
+/* 0.54.0 · «Igual que ayer» en Signos y síntomas */
+.igual-ayer { display: grid; gap: .4rem; }
+.igual-ayer-btn { width: 100%; min-height: 3rem; font-size: 1.05rem; }
+.igual-ayer .notice { margin: .2rem 0 0; }

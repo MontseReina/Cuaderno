@@ -19,12 +19,13 @@ import { controlDelDia, faseNausea, nauseaMax, resumenSesion, severidadDesdeEsca
 import { sesionesTratamiento } from '../domain/fases'
 import { bristolRepresentativo } from '../domain/deposiciones'
 import { Bristol, Check, Faces, Field, Section, Segmented, Severity, Stepper, TriButton, type TriState } from '../components/ui'
+import { IgualQueAyer } from '../components/IgualQueAyer'
 import { diaTratamiento } from '../domain/diaTratamiento'
 
 export default function Diario() {
   const params = useParams()
   const date = params.date ?? todayStr()
-  const { draft, set, setExtra, logs, toastNode } = useDailyDraft(date)
+  const { draft, set, setExtra, logs, toastNode, cerrado } = useDailyDraft(date)
   // Los vómitos se apuntan por episodios (hora y tipo); la gravedad del síntoma se calcula sola.
   const setVomitos = (vomits: VomitEpisode[], noLiquidos: boolean) => {
     const extra = { ...(draft.extra ?? {}), vomits, vomit_no_liquids: noLiquidos }
@@ -106,6 +107,8 @@ export default function Diario() {
         {traffic.reasons.length > 0 && <div className="small">{traffic.reasons.join(' · ')}</div>}
         {traffic.level === 'rojo' && patient?.phone_oncology && <div><a href={`tel:${patient.phone_oncology}`} style={{ color: 'inherit' }}>📞 {patient.phone_oncology}</a></div>}
       </div>
+
+      {!cerrado && <IgualQueAyer key={date} ayer={byDate.get(addDays(date, -1))} draft={draft} cuidados={preventive.map((p) => p.key)} sintomas={defs.map((d) => d.key)} set={set} setExtra={setExtra} />}
 
       <Section title="🌡️ Dónde está y constantes" open>
         <Segmented
