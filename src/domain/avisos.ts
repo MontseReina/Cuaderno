@@ -62,7 +62,7 @@ export const PARTE_HORA = '09:00' // 0.51.1: antes 08:00 (cambio pedido por Mont
  *  (y, cuando estén, los avisos de tendencia). Montserrate: solo el parte (19/11/2026). */
 export type PerfilAvisos = 'cuidador' | 'parte'
 /** Momentos que reciben también los móviles con perfil «parte». */
-export const MOMENTOS_PARTE = (momento: string) => momento === 'parte' || momento.startsWith('tendencia')
+export const MOMENTOS_PARTE = (momento: string) => momento.startsWith('parte') || momento.startsWith('tendencia') // 0.53.1: también los reenvíos
 export const AYUNO_HASTA = '13:00'
 
 export const min = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + (m || 0) }

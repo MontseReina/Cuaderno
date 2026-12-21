@@ -4,7 +4,8 @@
  *  Montserrate, Estefanía y Roberto un parte del día anterior, ya cerrado:
  *   - constantes (temperatura, tensión, pulso, saturación) y dolor, siempre con su valor (0.50.1);
  *   - boca y mucosas: llagas, estomatitis o cualquier lesión de mucositis, también leve, y si se revisó la boca (0.50.1);
- *   - otros signos y síntomas: solo lo que sale en naranja o rojo (mismos rangos que el informe semanal, aceptados el 27/09);
+ *   - otros signos y síntomas: TODOS los marcados con su intensidad (0.56.0; antes solo naranja y rojo). El color dice
+ *     en qué punto está: 🟡 leve · 🟠 a vigilar · 🔴 red flag (rangos del informe semanal, aceptados el 27/09);
  *   - orina (micciones frente a lo habitual y color) y cuidados preventivos hechos / no hechos / sin marcar (0.50.1);
  *   - medicación de rescate (Nausealiv, Ipeca + Nux vómica + Arsenicum, paracetamol, ondansetrón): si se dio o no;
  *     la medicación habitual no sale;
@@ -22,7 +23,7 @@
 import type { Cycle, DailyLog, Intake, MenuData, Patient, Product, VitalEntry, WeightEntry } from '../store/types'
 import { addDays } from './dates'
 import { alertasEjercicio, pasosHechos, resumenCircuito } from './circuito'
-import { AYUNO_MAX_H, LOCATIONS, PREVENTIVE, STOOL_COLORS, TOMAS, URINE_LABELS } from './catalogs'
+import { AYUNO_MAX_H, LOCATIONS, PREVENTIVE, STOOL_COLORS, SYMPTOMS, TOMAS, URINE_LABELS } from './catalogs'
 import { hambre, motivosNoTermina, resumenBoca, resumenHeces, resumenPiel, resumenTripa, resumenUnas } from './digestion'
 import { buildSignos, RANGOS_SIGNOS, type Alerta } from './informeSignosEjercicio'
 import { cycleContext, isMtxPerfusionDay, otrosSintomas } from './cycle'
@@ -38,8 +39,15 @@ import { tomada } from './kcal'
 import { tiposBristol } from './deposiciones'
 import { nauseaMax } from './nausea'
 
-export type Color = 'verde' | 'naranja' | 'rojo' | 'gris'
-export const PUNTO: Record<Color, string> = { verde: '🟢', naranja: '🟠', rojo: '🔴', gris: '⚪' }
+/** 0.56.0 · «amarillo» = presente y leve: sale siempre, pero no suma en el recuento de naranjas y rojos. */
+export type Color = 'verde' | 'amarillo' | 'naranja' | 'rojo' | 'gris'
+export const PUNTO: Record<Color, string> = { verde: '🟢', amarillo: '🟡', naranja: '🟠', rojo: '🔴', gris: '⚪' }
+const ORDEN_COLOR: Record<Color, number> = { rojo: 0, naranja: 1, amarillo: 2, gris: 3, verde: 4 }
+export const porGravedad = (xs: Linea[]) => [...xs].sort((a, b) => ORDEN_COLOR[a.color] - ORDEN_COLOR[b.color])
+const INTENSIDAD = ['', 'leve', 'moderado', 'intenso']
+const mayus = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+/** Nombre de un síntoma: el del catálogo o, para los signos de alerta de un diagnóstico («dx_…»), el texto del signo. */
+export const nombreSintoma = (k: string) => SYMPTOMS.find((s) => s.key === k)?.label ?? mayus(k.replace(/^dx_/, '').replace(/_/g, ' '))
 
 /** Medicación de rescate (a demanda). Se reconoce por el nombre del producto en Medicación. */
 export const RESCATE: { key: string; nombre: string; re: RegExp }[] = [
@@ -122,19 +130,38 @@ export function buildParte(date: string, data: DatosParte): Parte {
   out.sinRellenar = cerrado ?? pendientesDelDia({ date, log, ayer: vispera, logs: data.logs, weights: data.weights, cycles: data.cycles, products: data.products, intakes: data.intakes.filter((i) => i.date === date) })
   if (!log) return out
 
-  // ---------- Signos y síntomas (solo naranja y rojo) ----------
+  // ---------- Signos y síntomas: TODOS los marcados, con su intensidad (0.56.0, pedido de Montserrate el 21/12/2026) ----------
+  // Antes solo salían los naranja y rojo, y una tos leve de 6 días seguidos no aparecía nunca. Ahora sale todo lo marcado;
+  // el color sigue diciendo en qué punto está (amarillo leve · naranja a vigilar · rojo red flag).
   const sg = buildSignos([date], data.logs, data.patient)
   const conHora = (a: Alerta) => a.hora ? `${a.titulo} (${a.hora})` : a.titulo
-  // Constantes, dolor y boca van en sus propios bloques (con su valor siempre a la vista).
+  const sintomas = Object.entries(log.symptoms ?? {}).filter(([k, v]) => v > 0 && !['nauseas', 'vomitos', 'mucositis', 'piel'].includes(k))
+  const nombres = sintomas.map(([k]) => nombreSintoma(k))
+  // Constantes, dolor y boca van en sus propios bloques; los síntomas del catálogo, más abajo con su intensidad.
   const APARTE = /^(Fiebre|37,5|Febrícula|Tensión|Pulso|Saturación|Dolor|Boca:|Piel:|Tripa|Heces:)/
-  out.signos = sg.alertas.filter((a) => !APARTE.test(a.titulo)).map((a) => ({ color: a.nivel === 'rojo' ? 'rojo' : 'naranja', texto: conHora(a), detalle: a.detalle }))
+  out.signos = sg.alertas.filter((a) => !APARTE.test(a.titulo) && !nombres.some((n) => a.titulo.startsWith(n + ':')))
+    .map((a) => ({ color: a.nivel === 'rojo' ? 'rojo' : 'naranja', texto: conHora(a), detalle: a.detalle }))
+  for (const [k, v] of sintomas) {
+    if (k === 'distension' && resumenTripa(log).nivel > 0) continue // sale con su nivel en «Tripa hinchada»
+    const def = SYMPTOMS.find((s) => s.key === k)
+    const roja = v >= 3 && (def?.redAt3 ?? k.startsWith('dx_'))
+    out.signos.push({ color: roja ? 'rojo' : v >= 2 ? 'naranja' : 'amarillo', texto: `${nombreSintoma(k)}: ${INTENSIDAD[v] ?? v}` })
+  }
   // Vómitos (todos los episodios: los de alarma ya salen en rojo arriba)
   const vom = log.extra?.vomits ?? []
   if (vom.length && !out.signos.some((s) => /^Vómito/.test(s.texto))) {
-    out.signos.push({ color: vom.length >= 3 ? 'rojo' : 'naranja', texto: `${vom.length} ${vom.length === 1 ? 'vómito' : 'vómitos'}`, detalle: vom.map((v) => v.time).filter(Boolean).join(', ') || undefined })
-  }
+    out.signos.push({ color: vom.length >= 3 ? 'rojo' : 'naranja', texto: `${vom.length} ${vom.length === 1 ? 'vómito' : 'vómitos'}`, detalle: vom.map((v) => [v.time, v.kind].filter(Boolean).join(' ')).filter(Boolean).join(', ') || undefined })
+  } else if (!vom.length && (log.symptoms?.vomitos ?? 0) > 0) out.signos.push({ color: 'naranja', texto: `Vómitos: ${INTENSIDAD[log.symptoms!.vomitos] ?? ''}`, detalle: 'sin episodios apuntados' })
+  // Náuseas: siempre que haya alguna, con el momento del día (antes solo desde 5/10).
   const nm = nauseaMax(log.extra?.nausea)
-  if (nm != null && nm >= 5) out.signos.push({ color: nm >= 8 ? 'rojo' : 'naranja', texto: `Náuseas ${nm}/10` })
+  const sc = (log.extra?.nausea as { score?: Record<string, number> } | undefined)?.score ?? {}
+  const MOM_N: Record<string, string> = { manana: 'mañana', tarde: 'tarde', noche: 'noche' }
+  const conNausea = Object.entries(sc).filter(([, v]) => v > 0).map(([m, v]) => `${MOM_N[m] ?? m} ${v}`)
+  if (nm != null && nm > 0) out.signos.push({ color: nm >= 8 ? 'rojo' : nm >= 5 ? 'naranja' : 'amarillo', texto: `Náuseas máx. ${nm}/10`, detalle: conNausea.length ? conNausea.join(' · ') : undefined })
+  else if ((log.symptoms?.nauseas ?? 0) > 0) out.signos.push({ color: 'amarillo', texto: `Náuseas: ${INTENSIDAD[log.symptoms!.nauseas] ?? ''}` })
+  // Flemas: el color, aunque no sea de alarma.
+  const fl = log.extra?.phlegm_color
+  if (fl && fl !== 'verde' && fl !== 'rojo') out.signos.push({ color: 'amarillo', texto: `Flemas: ${String(fl)}` })
 
   // ---------- Constantes (siempre con su valor) ----------
   const R = RANGOS_SIGNOS
@@ -178,7 +205,7 @@ export function buildParte(date: string, data: DatosParte): Parte {
   for (const o of otrosSintomas(log).filter((x) => BOCA_RE.test(x.text))) out.boca.push({ color: o.sev >= 3 ? 'rojo' : 'naranja', texto: `Otro: ${o.text.trim()}`, detalle: ['', 'leve', 'moderado', 'intenso'][o.sev] })
   // 0.51.0 · Signos de la boca marcados en su recuadro.
   const rb = resumenBoca(log)
-  if (rb.signos.length) out.boca.push({ color: rb.alerta ? 'naranja' : 'gris', texto: `Boca: ${rb.signos.join(', ')}` })
+  if (rb.signos.length) out.boca.push({ color: rb.alerta ? 'naranja' : 'amarillo', texto: `Boca: ${rb.signos.join(', ')}` })
   const sintomasMarcados = Object.keys(log.symptoms ?? {}).length > 0 || !!log.extra?.symptoms_ok || rb.signos.length > 0
   if (!out.boca.length) out.boca.push(sintomasMarcados ? { color: 'verde', texto: 'Sin llagas ni dolor en la boca' } : { color: 'gris', texto: 'Boca: síntomas sin revisar' })
   out.boca.push(revisada === true ? { color: 'verde', texto: 'Boca revisada ✓' } : revisada === 'x' ? { color: 'naranja', texto: 'Boca no revisada' } : revisada === 'np' ? { color: 'gris', texto: 'Revisión de boca: no precisa' } : { color: 'naranja', texto: 'Revisión de boca sin marcar' })
@@ -230,11 +257,14 @@ export function buildParte(date: string, data: DatosParte): Parte {
     const det = [rt.zonas.length ? `dolor: ${rt.zonas.join(', ')}` : '', rt.comidas.length || rt.alimento ? `lo relacionan con ${[...rt.comidas, rt.alimento].filter(Boolean).join(', ')}` : ''].filter(Boolean).join(' · ')
     out.signos.push({ color: rt.nivel >= 3 ? 'rojo' : 'naranja', texto: rt.nivel > 0 ? `Tripa hinchada: ${rt.nivel}/4 (${rt.nivelTxt})${rt.desde ? ` desde las ${rt.desde}` : ''}` : 'Dolor de tripa', detalle: det || undefined })
   }
-  if (rt.digestion.length) out.signos.push({ color: 'gris', texto: `Digestión: ${rt.digestion.join(', ')}` })
+  if (rt.digestion.length) out.signos.push({ color: 'amarillo', texto: `Digestión: ${rt.digestion.join(', ')}` })
   const rp = resumenPiel(log)
-  if (rp.signos.length) out.signos.push({ color: rp.sev >= 3 ? 'rojo' : rp.alerta || rp.sev >= 2 ? 'naranja' : 'gris', texto: `Piel: ${rp.signos.join(', ')}`, detalle: rp.donde })
+  if (rp.signos.length) out.signos.push({ color: rp.sev >= 3 ? 'rojo' : rp.alerta || rp.sev >= 2 ? 'naranja' : 'amarillo', texto: `Piel: ${rp.signos.join(', ')}`, detalle: rp.donde })
   const ru = resumenUnas(log)
-  if (ru?.length) out.signos.push({ color: 'gris', texto: `Uñas: ${ru.join(', ')}` })
+  if (ru?.length) out.signos.push({ color: 'amarillo', texto: `Uñas: ${ru.join(', ')}` })
+  else if (ru) out.signos.push({ color: 'verde', texto: 'Uñas sin cambios' })
+  if (!out.signos.some((x) => x.color !== 'verde')) out.signos.unshift(sintomasMarcados ? { color: 'verde', texto: 'Sin otros síntomas marcados' } : { color: 'gris', texto: 'Síntomas sin revisar' })
+  out.signos = porGravedad(out.signos)
 
   // ---------- Medicación de rescate ----------
   const intakesDia = data.intakes.filter((i) => i.date === date && !i.deleted_at)
@@ -344,6 +374,7 @@ export function buildParte(date: string, data: DatosParte): Parte {
   }
   out.notas = log.notes?.trim() || null
 
+  out.signos = porGravedad(out.signos)
   const todas = [...out.signos, ...out.constantes, ...out.boca, ...(out.orina ? [out.orina] : []), ...(out.preventivos ? [out.preventivos.linea] : []), ...(out.deposiciones ? [out.deposiciones] : []), ...out.nutricion, ...(out.hidratacion ? [out.hidratacion] : []), ...out.descanso, ...out.otros]
   if (out.proteina) todas.push({ color: out.proteina.color, texto: '' }, ...out.proteina.tomas.map((t) => ({ color: t.color, texto: '' })))
   out.rojos = todas.filter((l) => l.color === 'rojo').length
@@ -351,14 +382,16 @@ export function buildParte(date: string, data: DatosParte): Parte {
   return out
 }
 
-/** Título y texto del aviso de las 9:00 (corto: el detalle está en la app). */
+/** Título y texto del aviso de las 9:00 (corto: el detalle está en la app).
+ *  0.56.0: salen TODOS los signos y síntomas marcados (también los leves), no solo los tres primeros naranja o rojo. */
 export function avisoParte(p: Parte): { title: string; body: string } {
   const title = `Huma · Parte del ${fechaCorta(p.date)} 🌅`
   if (p.sinDatos) return { title, body: 'Ayer no se registró nada en Huma.' }
   const lineas: string[] = []
-  const clinicas = [...p.constantes, ...p.boca.filter((b) => !/^Boca revisada|^Revisión de boca|^Boca no revisada/.test(b.texto)), ...p.signos, ...(p.orina ? [p.orina] : [])]
-  const alertas = clinicas.filter((s) => s.color === 'rojo').concat(clinicas.filter((s) => s.color === 'naranja'))
-  lineas.push(alertas.length ? alertas.slice(0, 3).map((s) => `${PUNTO[s.color]} ${s.texto}`).join(' · ') + (alertas.length > 3 ? ` (+${alertas.length - 3})` : '') : '🟢 Sin signos fuera de lo normal')
+  const BOCA_CUIDADO = /^Boca revisada|^Revisión de boca|^Boca no revisada/
+  const clinicas = porGravedad([...p.constantes, ...p.boca.filter((b) => !BOCA_CUIDADO.test(b.texto)), ...p.signos, ...(p.orina ? [p.orina] : [])])
+  const presentes = clinicas.filter((s) => s.color !== 'verde')
+  lineas.push(presentes.length ? presentes.map((s) => `${PUNTO[s.color]} ${s.texto}`).join('\n') : '🟢 Sin signos ni síntomas')
   const dadas = p.rescate.filter((r) => r.estado === 'dada')
   lineas.push(dadas.length ? `💊 Rescate: ${dadas.map((r) => `${r.nombre}${r.veces > 1 ? ` ×${r.veces}` : ''}`).join(', ')}` : '💊 Sin medicación de rescate')
   const nut: string[] = []
@@ -367,10 +400,34 @@ export function avisoParte(p: Parte): { title: string; body: string } {
   const ay = p.nutricion.find((l) => l.texto.startsWith('Ayuno') && l.color !== 'gris')
   if (ay) nut.push(`${PUNTO[ay.color]} ${ay.texto.replace('Ayuno de la noche: ', 'Ayuno ')}`)
   if (nut.length) lineas.push(nut.join(' · '))
-  if (p.deposiciones && p.deposiciones.color === 'naranja') lineas.push(`${PUNTO.naranja} ${p.deposiciones.texto}`)
+  if (p.deposiciones) lineas.push(`${PUNTO[p.deposiciones.color]} ${p.deposiciones.texto}`)
   if (p.preventivos && p.preventivos.linea.color !== 'verde') lineas.push(`${PUNTO[p.preventivos.linea.color]} ${p.preventivos.linea.texto}`)
   if (p.sinRellenar.length) lineas.push(`⚪ Sin rellenar: ${p.sinRellenar.join(', ')}`)
   return { title, body: lineas.join('\n') }
+}
+
+/** 0.56.0 · Parte completo en texto (para Telegram, que admite mensajes largos): todos los bloques, línea a línea. */
+export function textoParte(p: Parte): string {
+  const t = `Huma · Parte del ${fechaLarga(p.date)} 🌅`
+  if (p.sinDatos) return `${t}\n\nAyer no se registró nada en Huma.`
+  const l = (x: Linea) => `${PUNTO[x.color]} ${x.texto}${x.detalle ? ` · ${x.detalle}` : ''}`
+  const bloque = (titulo: string, xs: Linea[]) => (xs.length ? `\n${titulo}\n${xs.map(l).join('\n')}` : '')
+  const cab = [`${p.fase}${p.lugar ? ` · ${p.lugar}` : ''}`, `${p.rojos ? `🔴 ${p.rojos}  ` : ''}${p.naranjas ? `🟠 ${p.naranjas}` : ''}`.trim(), p.sinRellenar.length ? `⚪ Se cerró sin rellenar: ${p.sinRellenar.join(', ')}` : ''].filter(Boolean)
+  const res = p.rescate.map((r) => `• ${r.nombre}: ${{ dada: 'dado', np: 'no precisó', no_dada: 'no dado', sin_marcar: 'sin marcar' }[r.estado]}${r.estado === 'dada' && r.momentos.length ? ` (${r.momentos.join(', ')})` : ''}`)
+  const prot = p.proteina ? [{ color: p.proteina.color, texto: `Proteína del día ${p.proteina.total} g`, detalle: p.proteina.tomas.map((x) => `${x.label} ${x.registrada ? `${x.g} g` : '—'}`).join(' · ') }] : []
+  return [
+    t, ...cab,
+    bloque('🌡 Constantes y dolor', p.constantes),
+    bloque('👄 Boca y mucosas', p.boca),
+    bloque('🩺 Signos y síntomas', [...p.signos, ...(p.deposiciones ? [p.deposiciones] : []), ...(p.orina ? [p.orina] : [])]),
+    p.preventivos ? bloque('🧴 Cuidados preventivos', [p.preventivos.linea]) : '',
+    res.length ? `\n💊 Medicación de rescate\n${res.join('\n')}` : '',
+    bloque('🍽 Nutrición', [...p.nutricion, ...prot]),
+    p.hidratacion ? bloque('💧 Hidratación', [p.hidratacion]) : '',
+    bloque('😴 Energía y descanso', p.descanso),
+    bloque('📌 Otros', p.otros),
+    p.notas ? `\n📝 Notas: ${p.notas}` : '',
+  ].filter(Boolean).join('\n')
 }
 
 export { DIA_MAX, META_PRINCIPAL }

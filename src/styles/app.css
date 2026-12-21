@@ -759,6 +759,7 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .parte-cuadro.parte-naranja { background: #fbeccc; border-color: #d99a2b; }
 .parte-cuadro.parte-rojo { background: #f7dcd8; border-color: #b8433a; }
 .parte-cuadro.parte-gris { background: #f2efe8; }
+.parte-cuadro.parte-amarillo { background: #fbf5d6; border-color: #c9a92b; }
 
 /* 0.51.0 · Signos y síntomas en recuadros */
 .chips-wrap { display: flex; flex-wrap: wrap; gap: .35rem; margin: .2rem 0 .3rem; }

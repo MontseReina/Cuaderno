@@ -8,6 +8,8 @@ Deno.serve((req) => handle(req, {
   url: Deno.env.get('SUPABASE_URL') ?? '',
   serviceKey: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   cronSecret: Deno.env.get('CRON_SECRET') ?? '',
+  telegramToken: Deno.env.get('TELEGRAM_TOKEN') ?? '',
+  telegramChats: (Deno.env.get('TELEGRAM_CHATS') ?? '').split(',').map((x) => x.trim()).filter(Boolean),
   vapid: {
     publicKey: Deno.env.get('VAPID_PUBLIC_KEY') ?? '',
     privateKey: Deno.env.get('VAPID_PRIVATE_KEY') ?? '',

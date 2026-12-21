@@ -930,6 +930,209 @@ const PROTOCOL_34 = [
 	}
 ];
 //#endregion
+//#region src/domain/circuito.ts
+const PASOS_SANDWICH = [
+	{
+		tipo: "bici",
+		titulo: "Bici",
+		texto: "5 minutos para calentar."
+	},
+	{
+		tipo: "maquina",
+		titulo: "Máquina 1",
+		texto: "Sus series, las que marque la entrenadora.",
+		ejemplo: "Prensa"
+	},
+	{
+		tipo: "bici",
+		titulo: "Bici",
+		texto: "3 minutos más fuerte o 5 más suave. Elige él."
+	},
+	{
+		tipo: "maquina",
+		titulo: "Máquina 2",
+		texto: "Sus series, las que marque la entrenadora.",
+		ejemplo: "Cuádriceps"
+	},
+	{
+		tipo: "bici",
+		titulo: "Bici",
+		texto: "3 minutos más fuerte o 5 más suave. Elige él."
+	},
+	{
+		tipo: "maquina",
+		titulo: "Máquina 3",
+		texto: "Sus series, solo con lo que tenga permitido en el brazo.",
+		ejemplo: "Empuje"
+	},
+	{
+		tipo: "core",
+		titulo: "Abdominales y core",
+		texto: "Sus series, las que marque la entrenadora."
+	},
+	{
+		tipo: "bici",
+		titulo: "Bici",
+		texto: "Para terminar y, si puede, un poco más."
+	}
+];
+const FUERZA_AIRE = [
+	{
+		key: "sentadillas",
+		label: "Sentadillas"
+	},
+	{
+		key: "piernas",
+		label: "Piernas estiradas con pesas en los tobillos"
+	},
+	{
+		key: "goma_piernas",
+		label: "Gomas: piernas hacia fuera"
+	},
+	{
+		key: "goma_pecho",
+		label: "Gomas: pecho y espalda, con un brazo"
+	},
+	{
+		key: "pesas",
+		label: "Pesas pequeñas: bíceps y hombros (lo que permita la fisio)"
+	},
+	{
+		key: "abdominales",
+		label: "Abdominales"
+	}
+];
+const SALTOS_AIRE = [{
+	key: "sentadilla_salto",
+	label: "Sentadilla con salto"
+}, {
+	key: "saltos_lado",
+	label: "Saltos de lado a lado"
+}];
+/** Nivel: 1 = sesión suave · 2 = hoy no · 3 = hoy no y avisar (rojo en Signos). */
+const ANTES = [
+	{
+		key: "cansancio",
+		label: "Cansancio fuerte",
+		nivel: 1
+	},
+	{
+		key: "nauseas",
+		label: "Náuseas",
+		nivel: 1
+	},
+	{
+		key: "dolor_leve",
+		label: "Dolor leve",
+		nivel: 1
+	},
+	{
+		key: "mal_sueno",
+		label: "Ha dormido mal",
+		nivel: 1
+	},
+	{
+		key: "mareo",
+		label: "Mareo",
+		nivel: 2
+	},
+	{
+		key: "brazo",
+		label: "Dolor en el brazo",
+		nivel: 2
+	},
+	{
+		key: "fiebre",
+		label: "Fiebre",
+		nivel: 3
+	},
+	{
+		key: "pecho",
+		label: "Dolor en el pecho",
+		nivel: 3
+	},
+	{
+		key: "aire",
+		label: "Le falta el aire",
+		nivel: 3
+	},
+	{
+		key: "sangrado",
+		label: "Sangrado",
+		nivel: 3
+	}
+];
+const DESPUES = [
+	{
+		key: "mareo",
+		label: "Mareo",
+		alarma: true
+	},
+	{
+		key: "pecho",
+		label: "Dolor en el pecho",
+		alarma: true
+	},
+	{
+		key: "aire",
+		label: "Falta de aire que no se pasa",
+		alarma: true
+	},
+	{
+		key: "palidez",
+		label: "Muy pálido",
+		alarma: true
+	},
+	{
+		key: "brazo",
+		label: "Dolor en el brazo",
+		alarma: true
+	},
+	{
+		key: "palpitaciones",
+		label: "Palpitaciones",
+		alarma: true
+	},
+	{
+		key: "nauseas",
+		label: "Náuseas"
+	}
+];
+const bicis = (c) => PASOS_SANDWICH.map((p, i) => p.tipo === "bici" ? c?.pasos?.[i] : void 0);
+const minutosBici = (c) => bicis(c).reduce((a, v) => a + (typeof v === "number" ? v : 0), 0);
+const pasosHechos = (c) => c?.tipo === "aire" ? [...FUERZA_AIRE, ...SALTOS_AIRE].filter((e) => c.aire?.[e.key]).length : PASOS_SANDWICH.filter((_, i) => c?.pasos?.[i]).length;
+/** Lo que el ejercicio aporta al semáforo del día. */
+function alertasEjercicio(log) {
+	const c = log?.extra?.circuito;
+	const rojo = [], ambar = [];
+	if (!c) return {
+		rojo,
+		ambar
+	};
+	for (const a of ANTES) if (c.antes?.[a.key]) {
+		if (a.nivel === 3) rojo.push(`Antes del ejercicio: ${a.label.toLowerCase()}`);
+		else if (a.nivel === 2) ambar.push(`Antes del ejercicio: ${a.label.toLowerCase()}`);
+	}
+	for (const d of DESPUES) if (d.alarma && c.despues?.[d.key]) rojo.push(`En el ejercicio: ${d.label.toLowerCase()}`);
+	if (Object.values(c.recupera ?? {}).some((v) => v === 3)) ambar.push("El pulso no bajó de 120 tras 2 min de descanso: comentarlo con el equipo");
+	return {
+		rojo,
+		ambar
+	};
+}
+/** Resumen en una línea para la agenda, el parte y la exportación. */
+function resumenCircuito(c) {
+	if (!c) return "";
+	const n = pasosHechos(c);
+	const rec = Object.values(c.recupera ?? {});
+	return [
+		c.tipo === "aire" ? `Circuito al aire libre: ${n} ejercicios` : `Circuito sándwich: ${n} de ${PASOS_SANDWICH.length} pasos`,
+		c.tipo !== "aire" && minutosBici(c) ? `${minutosBici(c)} min de bici` : "",
+		c.reposo ? `pulso en reposo ${c.reposo}` : "",
+		rec.length ? `bajó de 120 en la meta ${rec.filter((v) => v <= 1).length} de ${rec.length} veces` : ""
+	].filter(Boolean).join(" · ");
+}
+//#endregion
 //#region src/domain/dates.ts
 const todayStr = () => toDateStr(/* @__PURE__ */ new Date());
 function toDateStr(d) {
@@ -2413,6 +2616,24 @@ function trafficWindow(ctx, date) {
 	if (ctx.inCycle) return ctx.cycle.drugs.includes("MTX") ? "mtx" : "cddp_adm";
 	return ctx.nadir ? "nadir" : null;
 }
+/** 0.53.0 · «Solo si…» ligado a un signo de la boca (p. ej. «hay herpes activo»): la toma se activa sola el día en que
+*  ese signo está marcado en Signos y síntomas → Boca. Sin signo reconocible, sigue siendo a criterio de la familia. */
+function condicionSigno(p) {
+	if (!p.condition) return void 0;
+	const c = p.condition.toLowerCase();
+	return MOUTH_SIGNS.find((s) => c.includes(s.key.replace(/_/g, " ")));
+}
+function condicionActiva(p, date, log) {
+	const s = condicionSigno(p);
+	if (!s) return false;
+	let l = log;
+	if (l === void 0) try {
+		l = backend.all("daily_logs").find((x) => x.date === date && !x.deleted_at);
+	} catch {
+		l = null;
+	}
+	return !!l?.extra?.mouth?.[s.key];
+}
 /** Cuántas tomas de medicación y suplementos tocaban ese día y cuántas están marcadas.
 *  Con `soloMomentos` se cuentan solo las tomas de esos momentos del día (para la pantalla «Hoy»). */
 function medicationProgress(products, intakes, cycles, date, soloMomentos) {
@@ -2424,7 +2645,7 @@ function medicationProgress(products, intakes, cycles, date, soloMomentos) {
 		if (p.end_date && p.end_date <= date) continue;
 		if (p.start_date && p.start_date > date) continue;
 		if (!p.moments?.length) continue;
-		if (p.condition) continue;
+		if (p.condition && !condicionActiva(p, date)) continue;
 		if (p.weekdays?.length && !p.weekdays.includes(dow)) continue;
 		if (afterChemoGate(p, cycles, date)?.waiting) continue;
 		if (wk && p.traffic?.[wk] === "rojo") continue;
@@ -2561,7 +2782,7 @@ const DE_LA = {
 };
 const enCasa = (log) => !log?.location || log.location === "casa";
 /** Momentos que reciben también los móviles con perfil «parte». */
-const MOMENTOS_PARTE = (momento) => momento === "parte" || momento.startsWith("tendencia");
+const MOMENTOS_PARTE = (momento) => momento.startsWith("parte") || momento.startsWith("tendencia");
 const min = (hhmm) => {
 	const [h, m] = hhmm.split(":").map(Number);
 	return h * 60 + (m || 0);
@@ -3416,10 +3637,28 @@ function nauseaMax(n) {
 //#region src/domain/parte.ts
 const PUNTO = {
 	verde: "🟢",
+	amarillo: "🟡",
 	naranja: "🟠",
 	rojo: "🔴",
 	gris: "⚪"
 };
+const ORDEN_COLOR = {
+	rojo: 0,
+	naranja: 1,
+	amarillo: 2,
+	gris: 3,
+	verde: 4
+};
+const porGravedad = (xs) => [...xs].sort((a, b) => ORDEN_COLOR[a.color] - ORDEN_COLOR[b.color]);
+const INTENSIDAD = [
+	"",
+	"leve",
+	"moderado",
+	"intenso"
+];
+const mayus = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Nombre de un síntoma: el del catálogo o, para los signos de alerta de un diagnóstico («dx_…»), el texto del signo. */
+const nombreSintoma = (k) => SYMPTOMS.find((s) => s.key === k)?.label ?? mayus(k.replace(/^dx_/, "").replace(/_/g, " "));
 /** Medicación de rescate (a demanda). Se reconoce por el nombre del producto en Medicación. */
 const RESCATE = [
 	{
@@ -3469,6 +3708,24 @@ const DOW = [
 	"viernes",
 	"sábado"
 ];
+const MES = [
+	"enero",
+	"febrero",
+	"marzo",
+	"abril",
+	"mayo",
+	"junio",
+	"julio",
+	"agosto",
+	"septiembre",
+	"octubre",
+	"noviembre",
+	"diciembre"
+];
+const fechaLarga = (d) => {
+	const x = /* @__PURE__ */ new Date(d + "T12:00");
+	return `${DOW[x.getDay()]} ${x.getDate()} de ${MES[x.getMonth()]}`;
+};
 const fechaCorta = (d) => {
 	const x = /* @__PURE__ */ new Date(d + "T12:00");
 	return `${DOW[x.getDay()]} ${x.getDate()}`;
@@ -3516,22 +3773,60 @@ function buildParte(date, data) {
 	if (!log) return out;
 	const sg = buildSignos([date], data.logs, data.patient);
 	const conHora = (a) => a.hora ? `${a.titulo} (${a.hora})` : a.titulo;
+	const sintomas = Object.entries(log.symptoms ?? {}).filter(([k, v]) => v > 0 && ![
+		"nauseas",
+		"vomitos",
+		"mucositis",
+		"piel"
+	].includes(k));
+	const nombres = sintomas.map(([k]) => nombreSintoma(k));
 	const APARTE = /^(Fiebre|37,5|Febrícula|Tensión|Pulso|Saturación|Dolor|Boca:|Piel:|Tripa|Heces:)/;
-	out.signos = sg.alertas.filter((a) => !APARTE.test(a.titulo)).map((a) => ({
+	out.signos = sg.alertas.filter((a) => !APARTE.test(a.titulo) && !nombres.some((n) => a.titulo.startsWith(n + ":"))).map((a) => ({
 		color: a.nivel === "rojo" ? "rojo" : "naranja",
 		texto: conHora(a),
 		detalle: a.detalle
 	}));
+	for (const [k, v] of sintomas) {
+		if (k === "distension" && resumenTripa(log).nivel > 0) continue;
+		const def = SYMPTOMS.find((s) => s.key === k);
+		const roja = v >= 3 && (def?.redAt3 ?? k.startsWith("dx_"));
+		out.signos.push({
+			color: roja ? "rojo" : v >= 2 ? "naranja" : "amarillo",
+			texto: `${nombreSintoma(k)}: ${INTENSIDAD[v] ?? v}`
+		});
+	}
 	const vom = log.extra?.vomits ?? [];
 	if (vom.length && !out.signos.some((s) => /^Vómito/.test(s.texto))) out.signos.push({
 		color: vom.length >= 3 ? "rojo" : "naranja",
 		texto: `${vom.length} ${vom.length === 1 ? "vómito" : "vómitos"}`,
-		detalle: vom.map((v) => v.time).filter(Boolean).join(", ") || void 0
+		detalle: vom.map((v) => [v.time, v.kind].filter(Boolean).join(" ")).filter(Boolean).join(", ") || void 0
+	});
+	else if (!vom.length && (log.symptoms?.vomitos ?? 0) > 0) out.signos.push({
+		color: "naranja",
+		texto: `Vómitos: ${INTENSIDAD[log.symptoms.vomitos] ?? ""}`,
+		detalle: "sin episodios apuntados"
 	});
 	const nm = nauseaMax(log.extra?.nausea);
-	if (nm != null && nm >= 5) out.signos.push({
-		color: nm >= 8 ? "rojo" : "naranja",
-		texto: `Náuseas ${nm}/10`
+	const sc = (log.extra?.nausea)?.score ?? {};
+	const MOM_N = {
+		manana: "mañana",
+		tarde: "tarde",
+		noche: "noche"
+	};
+	const conNausea = Object.entries(sc).filter(([, v]) => v > 0).map(([m, v]) => `${MOM_N[m] ?? m} ${v}`);
+	if (nm != null && nm > 0) out.signos.push({
+		color: nm >= 8 ? "rojo" : nm >= 5 ? "naranja" : "amarillo",
+		texto: `Náuseas máx. ${nm}/10`,
+		detalle: conNausea.length ? conNausea.join(" · ") : void 0
+	});
+	else if ((log.symptoms?.nauseas ?? 0) > 0) out.signos.push({
+		color: "amarillo",
+		texto: `Náuseas: ${INTENSIDAD[log.symptoms.nauseas] ?? ""}`
+	});
+	const fl = log.extra?.phlegm_color;
+	if (fl && fl !== "verde" && fl !== "rojo") out.signos.push({
+		color: "amarillo",
+		texto: `Flemas: ${String(fl)}`
 	});
 	const R = RANGOS_SIGNOS;
 	const vit = Object.entries(log.extra?.vitals ?? {}).filter((x) => !!x[1]);
@@ -3628,7 +3923,7 @@ function buildParte(date, data) {
 	});
 	const rb = resumenBoca(log);
 	if (rb.signos.length) out.boca.push({
-		color: rb.alerta ? "naranja" : "gris",
+		color: rb.alerta ? "naranja" : "amarillo",
 		texto: `Boca: ${rb.signos.join(", ")}`
 	});
 	const sintomasMarcados = Object.keys(log.symptoms ?? {}).length > 0 || !!log.extra?.symptoms_ok || rb.signos.length > 0;
@@ -3713,20 +4008,32 @@ function buildParte(date, data) {
 		});
 	}
 	if (rt.digestion.length) out.signos.push({
-		color: "gris",
+		color: "amarillo",
 		texto: `Digestión: ${rt.digestion.join(", ")}`
 	});
 	const rp = resumenPiel(log);
 	if (rp.signos.length) out.signos.push({
-		color: rp.sev >= 3 ? "rojo" : rp.alerta || rp.sev >= 2 ? "naranja" : "gris",
+		color: rp.sev >= 3 ? "rojo" : rp.alerta || rp.sev >= 2 ? "naranja" : "amarillo",
 		texto: `Piel: ${rp.signos.join(", ")}`,
 		detalle: rp.donde
 	});
 	const ru = resumenUnas(log);
 	if (ru?.length) out.signos.push({
-		color: "gris",
+		color: "amarillo",
 		texto: `Uñas: ${ru.join(", ")}`
 	});
+	else if (ru) out.signos.push({
+		color: "verde",
+		texto: "Uñas sin cambios"
+	});
+	if (!out.signos.some((x) => x.color !== "verde")) out.signos.unshift(sintomasMarcados ? {
+		color: "verde",
+		texto: "Sin otros síntomas marcados"
+	} : {
+		color: "gris",
+		texto: "Síntomas sin revisar"
+	});
+	out.signos = porGravedad(out.signos);
 	const intakesDia = data.intakes.filter((i) => i.date === date && !i.deleted_at);
 	for (const r of RESCATE) {
 		const prods = data.products.filter((p) => r.re.test(p.name) && vigente(p, date));
@@ -3885,6 +4192,23 @@ function buildParte(date, data) {
 		color: mano >= MANO_HORAS.length / 2 ? "verde" : mano > 0 ? "naranja" : "gris",
 		texto: `Ejercicios de la mano: ${mano} de ${MANO_HORAS.length} rondas`
 	});
+	const ej = alertasEjercicio(log);
+	for (const t of ej.rojo) out.signos.push({
+		color: "rojo",
+		texto: t
+	});
+	for (const t of ej.ambar) out.signos.push({
+		color: "naranja",
+		texto: t
+	});
+	if (pasosHechos(log.extra?.circuito)) out.otros.push({
+		color: "verde",
+		texto: resumenCircuito(log.extra?.circuito)
+	});
+	if (log.extra?.respiracion?.min) out.otros.push({
+		color: log.extra.respiracion.min >= 10 ? "verde" : "naranja",
+		texto: `Respiración: ${log.extra.respiracion.min} de 10 min`
+	});
 	if (enCasa(log)) {
 		const princ = PRINCIPALES.filter((s) => tomada(log.meals.find((m) => m.slot === s)));
 		if (princ.length) {
@@ -3896,6 +4220,7 @@ function buildParte(date, data) {
 		}
 	}
 	out.notas = log.notes?.trim() || null;
+	out.signos = porGravedad(out.signos);
 	const todas = [
 		...out.signos,
 		...out.constantes,
@@ -3919,7 +4244,8 @@ function buildParte(date, data) {
 	out.naranjas = todas.filter((l) => l.color === "naranja").length;
 	return out;
 }
-/** Título y texto del aviso de las 8:00 (corto: el detalle está en la app). */
+/** Título y texto del aviso de las 9:00 (corto: el detalle está en la app).
+*  0.56.0: salen TODOS los signos y síntomas marcados (también los leves), no solo los tres primeros naranja o rojo. */
 function avisoParte(p) {
 	const title = `Huma · Parte del ${fechaCorta(p.date)} 🌅`;
 	if (p.sinDatos) return {
@@ -3927,14 +4253,14 @@ function avisoParte(p) {
 		body: "Ayer no se registró nada en Huma."
 	};
 	const lineas = [];
-	const clinicas = [
+	const BOCA_CUIDADO = /^Boca revisada|^Revisión de boca|^Boca no revisada/;
+	const presentes = porGravedad([
 		...p.constantes,
-		...p.boca.filter((b) => !/^Boca revisada|^Revisión de boca|^Boca no revisada/.test(b.texto)),
+		...p.boca.filter((b) => !BOCA_CUIDADO.test(b.texto)),
 		...p.signos,
 		...p.orina ? [p.orina] : []
-	];
-	const alertas = clinicas.filter((s) => s.color === "rojo").concat(clinicas.filter((s) => s.color === "naranja"));
-	lineas.push(alertas.length ? alertas.slice(0, 3).map((s) => `${PUNTO[s.color]} ${s.texto}`).join(" · ") + (alertas.length > 3 ? ` (+${alertas.length - 3})` : "") : "🟢 Sin signos fuera de lo normal");
+	]).filter((s) => s.color !== "verde");
+	lineas.push(presentes.length ? presentes.map((s) => `${PUNTO[s.color]} ${s.texto}`).join("\n") : "🟢 Sin signos ni síntomas");
 	const dadas = p.rescate.filter((r) => r.estado === "dada");
 	lineas.push(dadas.length ? `💊 Rescate: ${dadas.map((r) => `${r.nombre}${r.veces > 1 ? ` ×${r.veces}` : ""}`).join(", ")}` : "💊 Sin medicación de rescate");
 	const nut = [];
@@ -3943,13 +4269,54 @@ function avisoParte(p) {
 	const ay = p.nutricion.find((l) => l.texto.startsWith("Ayuno") && l.color !== "gris");
 	if (ay) nut.push(`${PUNTO[ay.color]} ${ay.texto.replace("Ayuno de la noche: ", "Ayuno ")}`);
 	if (nut.length) lineas.push(nut.join(" · "));
-	if (p.deposiciones && p.deposiciones.color === "naranja") lineas.push(`${PUNTO.naranja} ${p.deposiciones.texto}`);
+	if (p.deposiciones) lineas.push(`${PUNTO[p.deposiciones.color]} ${p.deposiciones.texto}`);
 	if (p.preventivos && p.preventivos.linea.color !== "verde") lineas.push(`${PUNTO[p.preventivos.linea.color]} ${p.preventivos.linea.texto}`);
 	if (p.sinRellenar.length) lineas.push(`⚪ Sin rellenar: ${p.sinRellenar.join(", ")}`);
 	return {
 		title,
 		body: lineas.join("\n")
 	};
+}
+/** 0.56.0 · Parte completo en texto (para Telegram, que admite mensajes largos): todos los bloques, línea a línea. */
+function textoParte(p) {
+	const t = `Huma · Parte del ${fechaLarga(p.date)} 🌅`;
+	if (p.sinDatos) return `${t}\n\nAyer no se registró nada en Huma.`;
+	const l = (x) => `${PUNTO[x.color]} ${x.texto}${x.detalle ? ` · ${x.detalle}` : ""}`;
+	const bloque = (titulo, xs) => xs.length ? `\n${titulo}\n${xs.map(l).join("\n")}` : "";
+	const cab = [
+		`${p.fase}${p.lugar ? ` · ${p.lugar}` : ""}`,
+		`${p.rojos ? `🔴 ${p.rojos}  ` : ""}${p.naranjas ? `🟠 ${p.naranjas}` : ""}`.trim(),
+		p.sinRellenar.length ? `⚪ Se cerró sin rellenar: ${p.sinRellenar.join(", ")}` : ""
+	].filter(Boolean);
+	const res = p.rescate.map((r) => `• ${r.nombre}: ${{
+		dada: "dado",
+		np: "no precisó",
+		no_dada: "no dado",
+		sin_marcar: "sin marcar"
+	}[r.estado]}${r.estado === "dada" && r.momentos.length ? ` (${r.momentos.join(", ")})` : ""}`);
+	const prot = p.proteina ? [{
+		color: p.proteina.color,
+		texto: `Proteína del día ${p.proteina.total} g`,
+		detalle: p.proteina.tomas.map((x) => `${x.label} ${x.registrada ? `${x.g} g` : "—"}`).join(" · ")
+	}] : [];
+	return [
+		t,
+		...cab,
+		bloque("🌡 Constantes y dolor", p.constantes),
+		bloque("👄 Boca y mucosas", p.boca),
+		bloque("🩺 Signos y síntomas", [
+			...p.signos,
+			...p.deposiciones ? [p.deposiciones] : [],
+			...p.orina ? [p.orina] : []
+		]),
+		p.preventivos ? bloque("🧴 Cuidados preventivos", [p.preventivos.linea]) : "",
+		res.length ? `\n💊 Medicación de rescate\n${res.join("\n")}` : "",
+		bloque("🍽 Nutrición", [...p.nutricion, ...prot]),
+		p.hidratacion ? bloque("💧 Hidratación", [p.hidratacion]) : "",
+		bloque("😴 Energía y descanso", p.descanso),
+		bloque("📌 Otros", p.otros),
+		p.notas ? `\n📝 Notas: ${p.notas}` : ""
+	].filter(Boolean).join("\n");
 }
 //#endregion
 //#region supabase/functions/avisos/handler.ts
@@ -3961,6 +4328,47 @@ function avisoParte(p) {
 *    19 h, aviso de las 21 h, de las 21:30, de ayuno y cierre del día de ayer). Con `ahora` (fecha y hora de Madrid,
 *    «2026-10-19T12:05») simula otra hora; con `dry:true` solo devuelve lo que haría, sin guardar ni mandar nada.
 *  - `{accion:'prueba'}` con la sesión del usuario: manda un aviso de prueba a sus móviles. */
+const APP_URL = "https://montsereina.github.io/Cuaderno/";
+/** Manda un texto a los chats de Telegram (máx. 4.096 caracteres por mensaje: se parte por líneas si hace falta). */
+async function telegram(env, fetchFn, texto) {
+	const chats = env.telegramChats ?? [];
+	const r = {
+		enviados: 0,
+		total: chats.length,
+		errores: []
+	};
+	if (!env.telegramToken) return r;
+	const trozos = [];
+	let cur = "";
+	for (const linea of texto.split("\n")) if ((cur + "\n" + linea).length > 4e3) {
+		trozos.push(cur);
+		cur = linea;
+	} else cur = cur ? cur + "\n" + linea : linea;
+	if (cur) trozos.push(cur);
+	for (const chat of chats) try {
+		let ok = true;
+		for (const t of trozos) {
+			const res = await fetchFn(`https://api.telegram.org/bot${env.telegramToken}/sendMessage`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					chat_id: chat,
+					text: t,
+					disable_web_page_preview: true
+				})
+			});
+			if (!res.ok) {
+				ok = false;
+				r.errores.push(`telegram ${chat}: ${res.status} ${(await res.text()).slice(0, 120)}`);
+				break;
+			}
+		}
+		if (ok) r.enviados++;
+	} catch (e) {
+		r.errores.push(`telegram ${chat}: ${String(e?.message ?? e)}`);
+	}
+	return r;
+}
 const CORS = {
 	"Access-Control-Allow-Origin": "*",
 	"Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
@@ -4103,20 +4511,35 @@ async function handle(req, env, fetchFn = fetch, now = /* @__PURE__ */ new Date(
 		}]).catch(() => {});
 		return json(r);
 	}
+	if (body.accion === "telegram_chats") {
+		if (!env.cronSecret || req.headers.get("x-cron-secret") !== env.cronSecret) return json({ error: "No autorizado" }, 401);
+		if (!env.telegramToken) return json({ error: "Falta el secreto TELEGRAM_TOKEN" });
+		const j = await (await fetchFn(`https://api.telegram.org/bot${env.telegramToken}/getUpdates`)).json();
+		const chats = /* @__PURE__ */ new Map();
+		for (const u of j.result ?? []) if (u.message) chats.set(u.message.chat.id, `${u.message.chat.first_name ?? ""} ${u.message.chat.username ?? ""}`.trim());
+		return json({
+			ok: j.ok,
+			chats: [...chats].map(([id, nombre]) => ({
+				id,
+				nombre
+			})),
+			configurados: env.telegramChats ?? []
+		});
+	}
 	if (body.accion === "tick") {
 		if (!env.cronSecret || req.headers.get("x-cron-secret") !== env.cronSecret) return json({ error: "No autorizado" }, 401);
 		const t = body.ahora ? {
 			date: body.ahora.slice(0, 10),
 			hhmm: body.ahora.slice(11, 16)
 		} : madrid(now);
-		return json(await tick(env, fetchFn, t.date, t.hhmm, !!body.dry));
+		return json(await tick(env, fetchFn, t.date, t.hhmm, !!body.dry, !!body.reenviar_parte));
 	}
 	return json({ error: "Acción desconocida" }, 400);
 }
 /** Lo que toca a esta hora de Madrid. Cada momento se hace una sola vez al día: la fila «envio» de la tabla `avisos`
 *  hace de candado (única por paciente, día, momento y área). */
-async function tick(env, fetchFn, date, hhmm, dry = false) {
-	const tareas = tareasALaHora(hhmm);
+async function tick(env, fetchFn, date, hhmm, dry = false, reenviarParte = false) {
+	const tareas = reenviarParte ? [{ tipo: "parte" }] : tareasALaHora(hhmm);
 	const hecho = [];
 	if (!tareas.length) return {
 		date,
@@ -4198,7 +4621,7 @@ async function tick(env, fetchFn, date, hhmm, dry = false) {
 			total: destino.length,
 			errores: []
 		};
-		const r = await enviar(env, fetchFn, destino, aviso, momento, url);
+		const r = await enviar(env, fetchFn, destino, aviso, momento.startsWith("parte") ? `parte-${dia}` : momento, url);
 		await d.patch("avisos", `patient_id=eq.${pid}&date=eq.${dia}&momento=eq.${momento}&area=eq.envio`, {
 			enviados: r.enviados,
 			errores: r.errores.length ? r.errores.join(" | ").slice(0, 500) : null
@@ -4216,12 +4639,27 @@ async function tick(env, fetchFn, date, hhmm, dry = false) {
 			patient
 		});
 		const aviso = avisoParte(parte);
-		if (!await candado(ayer, "parte", aviso, { valor: parte.rojos * 100 + parte.naranjas })) continue;
+		const mom = reenviarParte ? `parte_reenvio_${hhmm.replace(":", "")}` : "parte";
+		if (!await candado(ayer, mom, aviso, { valor: parte.rojos * 100 + parte.naranjas })) continue;
+		const envio = await mandar(ayer, mom, aviso, `./#/parte/${ayer}`);
+		let tg = null;
+		if (!dry && env.telegramToken && env.telegramChats?.length) {
+			tg = await telegram(env, fetchFn, `${textoParte(parte)}\n\nEn la app: ${APP_URL}#/parte/${ayer}`);
+			await d.insert("avisos", [{
+				...base(ayer),
+				momento: mom,
+				area: "telegram",
+				titulo: aviso.title,
+				enviados: tg.enviados,
+				errores: tg.errores.length ? tg.errores.join(" | ").slice(0, 500) : null
+			}], true).catch(() => {});
+		}
 		hecho.push({
-			momento: "parte",
+			momento: mom,
 			dia: ayer,
 			aviso,
-			envio: await mandar(ayer, "parte", aviso, `./#/parte/${ayer}`)
+			envio,
+			telegram: tg
 		});
 	} else if (t.tipo === "momento") {
 		const dd = datos(date);
@@ -4348,6 +4786,8 @@ Deno.serve((req) => handle(req, {
 	url: Deno.env.get("SUPABASE_URL") ?? "",
 	serviceKey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
 	cronSecret: Deno.env.get("CRON_SECRET") ?? "",
+	telegramToken: Deno.env.get("TELEGRAM_TOKEN") ?? "",
+	telegramChats: (Deno.env.get("TELEGRAM_CHATS") ?? "").split(",").map((x) => x.trim()).filter(Boolean),
 	vapid: {
 		publicKey: Deno.env.get("VAPID_PUBLIC_KEY") ?? "",
 		privateKey: Deno.env.get("VAPID_PRIVATE_KEY") ?? "",

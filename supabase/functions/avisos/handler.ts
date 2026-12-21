@@ -12,7 +12,7 @@ import {
   avisoAyuno, avisoCama, avisoCaminar, avisoCierre, avisoDelMomento, avisoParaManana, controlesDelMomento, controlesFinales, modoDelDia,
   pendientesDelDia, tareasALaHora, avisoMano, MOMENTOS_PARTE, TITULOS, type Aviso, type Control, type DatosDia,
 } from '../../../src/domain/avisos'
-import { avisoParte, buildParte } from '../../../src/domain/parte'
+import { avisoParte, buildParte, textoParte } from '../../../src/domain/parte'
 import { addDays } from '../../../src/domain/dates'
 import type { Cycle, DailyLog, Intake, MenuRow, Patient, Product, WeightEntry } from '../../../src/store/types'
 
@@ -20,7 +20,42 @@ export interface Env {
   url: string
   serviceKey: string
   cronSecret: string
+  /** 0.54.0 · Token del bot de Telegram (secreto TELEGRAM_TOKEN). */
+  telegramToken?: string
+  /** 0.56.0 · Chats de Telegram que reciben el parte (secreto TELEGRAM_CHATS, separados por comas). Se sacan con {accion:'telegram_chats'}. */
+  telegramChats?: string[]
   vapid: VapidKeys
+}
+
+const APP_URL = 'https://montsereina.github.io/Cuaderno/'
+
+/** Manda un texto a los chats de Telegram (máx. 4.096 caracteres por mensaje: se parte por líneas si hace falta). */
+async function telegram(env: Env, fetchFn: typeof fetch, texto: string) {
+  const chats = env.telegramChats ?? []
+  const r = { enviados: 0, total: chats.length, errores: [] as string[] }
+  if (!env.telegramToken) return r
+  const trozos: string[] = []
+  let cur = ''
+  for (const linea of texto.split('\n')) {
+    if ((cur + '\n' + linea).length > 4000) { trozos.push(cur); cur = linea } else cur = cur ? cur + '\n' + linea : linea
+  }
+  if (cur) trozos.push(cur)
+  for (const chat of chats) {
+    try {
+      let ok = true
+      for (const t of trozos) {
+        const res = await fetchFn(`https://api.telegram.org/bot${env.telegramToken}/sendMessage`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: chat, text: t, disable_web_page_preview: true }),
+        })
+        if (!res.ok) { ok = false; r.errores.push(`telegram ${chat}: ${res.status} ${(await res.text()).slice(0, 120)}`); break }
+      }
+      if (ok) r.enviados++
+    } catch (e) {
+      r.errores.push(`telegram ${chat}: ${String((e as Error)?.message ?? e)}`)
+    }
+  }
+  return r
 }
 
 interface SubRow { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; perfil?: string | null }
@@ -81,7 +116,7 @@ async function enviar(env: Env, fetchFn: typeof fetch, subs: SubRow[], aviso: Av
 export async function handle(req: Request, env: Env, fetchFn: typeof fetch = fetch, now = new Date()): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ error: 'POST' }, 405)
-  let body: { accion?: string; ahora?: string; dry?: boolean } = {}
+  let body: { accion?: string; ahora?: string; dry?: boolean; reenviar_parte?: boolean } = {}
   try { body = await req.json() } catch { /* vacío */ }
 
   if (body.accion === 'prueba') {
@@ -98,18 +133,28 @@ export async function handle(req: Request, env: Env, fetchFn: typeof fetch = fet
     return json(r)
   }
 
+  if (body.accion === 'telegram_chats') {
+    if (!env.cronSecret || req.headers.get('x-cron-secret') !== env.cronSecret) return json({ error: 'No autorizado' }, 401)
+    if (!env.telegramToken) return json({ error: 'Falta el secreto TELEGRAM_TOKEN' })
+    const j = await (await fetchFn(`https://api.telegram.org/bot${env.telegramToken}/getUpdates`)).json() as { ok: boolean; result?: { message?: { chat: { id: number; first_name?: string; username?: string } } }[] }
+    const chats = new Map<number, string>()
+    for (const u of j.result ?? []) if (u.message) chats.set(u.message.chat.id, `${u.message.chat.first_name ?? ''} ${u.message.chat.username ?? ''}`.trim())
+    return json({ ok: j.ok, chats: [...chats].map(([id, nombre]) => ({ id, nombre })), configurados: env.telegramChats ?? [] })
+  }
+
   if (body.accion === 'tick') {
     if (!env.cronSecret || req.headers.get('x-cron-secret') !== env.cronSecret) return json({ error: 'No autorizado' }, 401)
     const t = body.ahora ? { date: body.ahora.slice(0, 10), hhmm: body.ahora.slice(11, 16) } : madrid(now)
-    return json(await tick(env, fetchFn, t.date, t.hhmm, !!body.dry))
+    return json(await tick(env, fetchFn, t.date, t.hhmm, !!body.dry, !!body.reenviar_parte))
   }
   return json({ error: 'Acción desconocida' }, 400)
 }
 
 /** Lo que toca a esta hora de Madrid. Cada momento se hace una sola vez al día: la fila «envio» de la tabla `avisos`
  *  hace de candado (única por paciente, día, momento y área). */
-export async function tick(env: Env, fetchFn: typeof fetch, date: string, hhmm: string, dry = false) {
-  const tareas = tareasALaHora(hhmm)
+export async function tick(env: Env, fetchFn: typeof fetch, date: string, hhmm: string, dry = false, reenviarParte = false) {
+  // 0.53.1 · {reenviar_parte:true}: vuelve a mandar el parte de ayer (se anota aparte, como «parte_reenvio_HHMM»).
+  const tareas = reenviarParte ? [{ tipo: 'parte' as const }] : tareasALaHora(hhmm)
   const hecho: unknown[] = []
   if (!tareas.length) return { date, hhmm, hecho }
   const d = db(env, fetchFn)
@@ -157,7 +202,8 @@ export async function tick(env: Env, fetchFn: typeof fetch, date: string, hhmm: 
   const mandar = async (dia: string, momento: string, aviso: Aviso, url?: string) => {
     const destino = subsDe(momento)
     if (dry || !destino.length) return { enviados: 0, total: destino.length, errores: [] as string[] }
-    const r = await enviar(env, fetchFn, destino, aviso, momento, url)
+    // 0.53.1 · El parte lleva la etiqueta del día («parte-AAAA-MM-DD»): con una fija, el iPhone sustituía el de ayer sin mostrarlo.
+    const r = await enviar(env, fetchFn, destino, aviso, momento.startsWith('parte') ? `parte-${dia}` : momento, url)
     await d.patch('avisos', `patient_id=eq.${pid}&date=eq.${dia}&momento=eq.${momento}&area=eq.envio`, { enviados: r.enviados, errores: r.errores.length ? r.errores.join(' | ').slice(0, 500) : null })
     return r
   }
@@ -167,8 +213,16 @@ export async function tick(env: Env, fetchFn: typeof fetch, date: string, hhmm: 
       // Parte del día de AYER (cerrado a las 00:00). Se guarda con la fecha del día del que habla.
       const parte = buildParte(ayer, { logs, cycles, products, intakes, weights, menu: menus[0]?.data ?? null, patient })
       const aviso = avisoParte(parte)
-      if (!(await candado(ayer, 'parte', aviso, { valor: parte.rojos * 100 + parte.naranjas }))) continue
-      hecho.push({ momento: 'parte', dia: ayer, aviso, envio: await mandar(ayer, 'parte', aviso, `./#/parte/${ayer}`) })
+      const mom = reenviarParte ? `parte_reenvio_${hhmm.replace(':', '')}` : 'parte'
+      if (!(await candado(ayer, mom, aviso, { valor: parte.rojos * 100 + parte.naranjas }))) continue
+      const envio = await mandar(ayer, mom, aviso, `./#/parte/${ayer}`)
+      // Telegram: el parte COMPLETO (0.56.0; antes el mismo texto corto del aviso).
+      let tg: Awaited<ReturnType<typeof telegram>> | null = null
+      if (!dry && env.telegramToken && env.telegramChats?.length) {
+        tg = await telegram(env, fetchFn, `${textoParte(parte)}\n\nEn la app: ${APP_URL}#/parte/${ayer}`)
+        await d.insert('avisos', [{ ...base(ayer), momento: mom, area: 'telegram', titulo: aviso.title, enviados: tg.enviados, errores: tg.errores.length ? tg.errores.join(' | ').slice(0, 500) : null }], true).catch(() => {})
+      }
+      hecho.push({ momento: mom, dia: ayer, aviso, envio, telegram: tg })
     } else if (t.tipo === 'momento') {
       const dd = datos(date)
       const cs = controlesDelMomento(t.momento, dd)

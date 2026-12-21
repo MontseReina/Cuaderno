@@ -40,7 +40,6 @@ export default function Parte() {
   const p = useMemo(() => buildParte(date, data), [date, data.logs, data.cycles, data.products, data.intakes, data.weights, data.menu, data.patient]) // eslint-disable-line react-hooks/exhaustive-deps
   const ir = (d: string) => nav(`/parte/${d}`)
   const signosRojos = p.signos.filter((s) => s.color === 'rojo')
-  const signosNaranja = p.signos.filter((s) => s.color === 'naranja')
 
   return (
     <div className="informe parte">
@@ -78,7 +77,8 @@ export default function Parte() {
 
           <div className="card">
             <h3>🩺 Otros signos y síntomas</h3>
-            {signosRojos.length + signosNaranja.length === 0 ? <p className="small">🟢 Sin otros signos fuera de lo normal.</p> : <Lineas xs={[...signosRojos, ...signosNaranja]} />}
+            <p className="muted small">Todo lo marcado ese día: 🟡 leve · 🟠 a vigilar · 🔴 red flag.</p>
+            <Lineas xs={p.signos} />
             {p.deposiciones && <Lineas xs={[{ ...p.deposiciones, texto: '🚽 ' + p.deposiciones.texto }]} />}
             {p.orina && <Lineas xs={[{ ...p.orina, texto: '💛 ' + p.orina.texto }]} />}
             {(signosRojos.length > 0 || p.constantes.some((c) => c.color === 'rojo') || p.boca.some((c) => c.color === 'rojo')) && <p className="small error-txt">Lo que sale en rojo se atiende en el momento según las indicaciones del hospital; este parte llega al día siguiente.</p>}
