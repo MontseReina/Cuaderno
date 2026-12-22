@@ -143,6 +143,12 @@ export default function Parte() {
           </div>
 
           <div className="card">
+            <h3>🏃 Ejercicio</h3>
+            <Lineas xs={p.ejercicio} />
+            <p className="muted small">Según el plan de la entrenadora. Las reglas del semáforo y del pulso están pendientes de validar con oncología.</p>
+          </div>
+
+          <div className="card">
             <h3>➕ Otros</h3>
             <Lineas xs={p.otros} />
             {p.notas && <p className="small"><strong>Notas del día:</strong> {p.notas}</p>}

@@ -1098,6 +1098,47 @@ const DESPUES = [
 		label: "Náuseas"
 	}
 ];
+/** ¿Puede entrenar hoy? Regla propuesta con el plan de la entrenadora; pendiente de validar con el equipo. */
+function semaforoEjercicio(c, log, phase) {
+	const marcados = ANTES.filter((a) => c?.antes?.[a.key]);
+	const max = marcados.reduce((m, a) => Math.max(m, a.nivel), 0);
+	const fiebre = log.temp_max != null && log.temp_max >= 38;
+	if (max === 3 || fiebre) return {
+		nivel: "no",
+		titulo: "Hoy no se entrena",
+		texto: `${fiebre ? `Temperatura de hoy: ${String(log.temp_max).replace(".", ",")} °C. ` : ""}Llamad a oncología.`
+	};
+	if (max === 2) return {
+		nivel: "no",
+		titulo: "Hoy no se entrena",
+		texto: "Descansar y comentarlo con el equipo."
+	};
+	if (!c?.antes?.nada && !marcados.length) return {
+		nivel: "sin_revisar",
+		titulo: "Falta revisar cómo está",
+		texto: "Tocad lo que tenga o «Nada de esto»."
+	};
+	if (phase === "en_ciclo") return {
+		nivel: "suave",
+		titulo: "Está en ciclo: muy suave",
+		texto: "Estos días tocan movilización y paseos cortos. El circuito, solo si el equipo del hospital lo ve bien."
+	};
+	if (phase === "valle") return {
+		nivel: "suave",
+		titulo: "Sesión suave",
+		texto: "Está en el valle (D7-14), aunque se encuentre bien: bici suave, sin exigencia y sin saltos."
+	};
+	if (max === 1) return {
+		nivel: "suave",
+		titulo: "Sesión suave",
+		texto: "Bici suave y menos series. Si va a más, se para."
+	};
+	return {
+		nivel: "bien",
+		titulo: "Puede entrenar",
+		texto: "Si nota algo raro, se para."
+	};
+}
 const bicis = (c) => PASOS_SANDWICH.map((p, i) => p.tipo === "bici" ? c?.pasos?.[i] : void 0);
 const minutosBici = (c) => bicis(c).reduce((a, v) => a + (typeof v === "number" ? v : 0), 0);
 const pasosHechos = (c) => c?.tipo === "aire" ? [...FUERZA_AIRE, ...SALTOS_AIRE].filter((e) => c.aire?.[e.key]).length : PASOS_SANDWICH.filter((_, i) => c?.pasos?.[i]).length;
@@ -3755,6 +3796,7 @@ function buildParte(date, data) {
 		proteina: null,
 		hidratacion: null,
 		descanso: [],
+		ejercicio: [],
 		otros: [],
 		notas: null,
 		rojos: 0,
@@ -4079,17 +4121,21 @@ function buildParte(date, data) {
 		detalle: x.motivos.length ? x.motivos.join(", ") : "sin motivo marcado"
 	});
 	const cena = log.meals.find((m) => m.slot === "cena");
-	const cenaFin = cena && tomada(cena) ? finDe(cena) : null;
+	const cenaIni = cena && tomada(cena) && cena.time ? cena.time.slice(0, 5) : null;
+	const cenaFin = cena && tomada(cena) && cena.end ? cena.end.slice(0, 5) : null;
 	if (cena && cena.fraction === 0) out.nutricion.push({
 		color: "naranja",
 		texto: "No cenó"
 	});
-	else if (cenaFin) out.nutricion.push({
-		color: cenaFin.slice(0, 5) <= "19:30" ? "verde" : "naranja",
-		texto: `Cena terminada a las ${hora(cenaFin)}`,
-		detalle: `como tarde ${hora(CENA_LIMITE)}`
-	});
-	else out.nutricion.push({
+	else if (cenaIni || cenaFin) {
+		const partes = [cenaIni ? `empezó ${hora(cenaIni)}` : "inicio sin registrar", cenaFin ? `terminó ${hora(cenaFin)}` : "fin sin registrar"];
+		const color = cenaIni && cenaIni > "19:30" ? "rojo" : cenaFin ? cenaFin <= "19:30" ? "verde" : "naranja" : "gris";
+		out.nutricion.push({
+			color,
+			texto: `Cena: ${partes.join(" · ")}`,
+			detalle: `límite ${hora(CENA_LIMITE)}`
+		});
+	} else out.nutricion.push({
 		color: "gris",
 		texto: "Hora de la cena sin registrar"
 	});
@@ -4187,33 +4233,97 @@ function buildParte(date, data) {
 			texto: `Peso ${es(hoyP.kg, 2)} kg${dif != null ? ` (${dif >= 0 ? "+" : ""}${es(dif, 2)} kg desde el ${fechaCorta(ant.d)})` : ""}`
 		});
 	}
-	const mano = MANO_HORAS.filter((h) => log.extra?.mano?.[h]).length;
-	out.otros.push({
-		color: mano >= MANO_HORAS.length / 2 ? "verde" : mano > 0 ? "naranja" : "gris",
-		texto: `Ejercicios de la mano: ${mano} de ${MANO_HORAS.length} rondas`
-	});
 	const ej = alertasEjercicio(log);
 	for (const t of ej.rojo) out.signos.push({
 		color: "rojo",
 		texto: t
 	});
-	for (const t of ej.ambar) out.signos.push({
-		color: "naranja",
-		texto: t
+	const c = log.extra?.circuito;
+	const hechos = pasosHechos(c);
+	const sem = c ? semaforoEjercicio(c, log, ctx.phase) : null;
+	const PEND = "regla pendiente de validar con oncología";
+	if (!c) out.ejercicio.push({
+		color: "gris",
+		texto: "Circuito sin registrar (ni «cómo está» ni sesión)"
 	});
-	if (pasosHechos(log.extra?.circuito)) out.otros.push({
-		color: "verde",
-		texto: resumenCircuito(log.extra?.circuito)
+	else {
+		if (sem.nivel === "sin_revisar") out.ejercicio.push({
+			color: hechos ? "naranja" : "gris",
+			texto: hechos ? "Entrenó sin revisar antes cómo estaba" : "Antes: sin revisar cómo estaba"
+		});
+		else if (sem.nivel === "no") out.ejercicio.push({
+			color: hechos ? "rojo" : "verde",
+			texto: hechos ? `Entrenó un día de «${sem.titulo}»` : `Antes: ${sem.titulo} (y no entrenó)`,
+			detalle: PEND
+		});
+		else out.ejercicio.push({
+			color: sem.nivel === "bien" ? "verde" : "amarillo",
+			texto: `Antes: ${sem.titulo}`,
+			detalle: sem.nivel === "suave" ? sem.texto : void 0
+		});
+		if (hechos) out.ejercicio.push({
+			color: "verde",
+			texto: resumenCircuito(c).split(" · ").filter((x) => !/^(pulso|bajó)/.test(x)).join(" · ")
+		});
+		else if (sem.nivel !== "no") out.ejercicio.push({
+			color: "gris",
+			texto: "No consta sesión de circuito"
+		});
+		if (hechos && ctx.phase === "en_ciclo") out.ejercicio.push({
+			color: "naranja",
+			texto: "Circuito en días de ciclo: tocaba muy suave (movilización y paseos)",
+			detalle: "confirmar que el hospital lo ve bien"
+		});
+		if (ctx.phase === "valle" && c.tipo === "aire" && SALTOS_AIRE.some((x) => c.aire?.[x.key])) out.ejercicio.push({
+			color: "naranja",
+			texto: "Saltos en el valle (D7-14): tocaba sesión suave, sin saltos"
+		});
+		const rec = Object.values(c.recupera ?? {});
+		if (c.reposo || rec.length) {
+			const enMeta = rec.filter((v) => v <= 1).length, noBajo = rec.filter((v) => v === 3).length;
+			out.ejercicio.push({
+				color: noBajo ? "naranja" : rec.length && enMeta === rec.length ? "verde" : rec.length ? "amarillo" : "gris",
+				texto: [
+					c.reposo ? `Pulso en reposo ${c.reposo}` : "",
+					rec.length ? `bajó de 120 en 1–1½ min ${enMeta} de ${rec.length} veces` : "",
+					noBajo ? `${noBajo} sin bajar en 2 min` : ""
+				].filter(Boolean).join(" · "),
+				detalle: PEND
+			});
+		}
+		const alarmas = ej.rojo.filter((t) => t.startsWith("En el ejercicio"));
+		if (hechos) out.ejercicio.push(alarmas.length ? {
+			color: "gris",
+			texto: `Síntomas al terminar: ${alarmas.map((t) => t.replace("En el ejercicio: ", "")).join(", ")}`,
+			detalle: "en rojo en Signos y síntomas"
+		} : {
+			color: "verde",
+			texto: "Al terminar: sin síntomas de alarma"
+		});
+	}
+	const esf = log.extra?.effort;
+	if (esf != null) out.ejercicio.push({
+		color: esf >= 8 ? "naranja" : "verde",
+		texto: `Esfuerzo: ${esf}/10`
 	});
-	if (log.extra?.respiracion?.min) out.otros.push({
+	if (log.extra?.respiracion?.min) out.ejercicio.push({
 		color: log.extra.respiracion.min >= 10 ? "verde" : "naranja",
-		texto: `Respiración: ${log.extra.respiracion.min} de 10 min`
+		texto: `Respiración 4·4·4: ${log.extra.respiracion.min} de 10 min`
+	});
+	else out.ejercicio.push({
+		color: "gris",
+		texto: "Respiración 4·4·4 sin registrar"
+	});
+	const mano = MANO_HORAS.filter((h) => log.extra?.mano?.[h]).length;
+	out.ejercicio.push({
+		color: mano >= MANO_HORAS.length / 2 ? "verde" : mano > 0 ? "naranja" : "gris",
+		texto: `Ejercicios de la mano: ${mano} de ${MANO_HORAS.length} rondas`
 	});
 	if (enCasa(log)) {
 		const princ = PRINCIPALES.filter((s) => tomada(log.meals.find((m) => m.slot === s)));
 		if (princ.length) {
 			const n = princ.filter((s) => log.extra?.move_after?.[s]).length;
-			out.otros.push({
+			out.ejercicio.push({
 				color: n >= princ.length ? "verde" : "naranja",
 				texto: `Caminar tras comer: ${n} de ${princ.length}`
 			});
@@ -4231,6 +4341,7 @@ function buildParte(date, data) {
 		...out.nutricion,
 		...out.hidratacion ? [out.hidratacion] : [],
 		...out.descanso,
+		...out.ejercicio,
 		...out.otros
 	];
 	if (out.proteina) todas.push({
@@ -4271,6 +4382,11 @@ function avisoParte(p) {
 	if (nut.length) lineas.push(nut.join(" · "));
 	if (p.deposiciones) lineas.push(`${PUNTO[p.deposiciones.color]} ${p.deposiciones.texto}`);
 	if (p.preventivos && p.preventivos.linea.color !== "verde") lineas.push(`${PUNTO[p.preventivos.linea.color]} ${p.preventivos.linea.texto}`);
+	const cenaL = p.nutricion.find((l) => l.texto.startsWith("Cena:"));
+	if (cenaL) lineas.push(`${PUNTO[cenaL.color]} ${cenaL.texto}`);
+	const ejAlerta = p.ejercicio.filter((l) => l.color === "rojo" || l.color === "naranja");
+	const ejSesion = p.ejercicio.find((l) => /^Circuito (sándwich|al aire)/.test(l.texto));
+	if (ejSesion || ejAlerta.length) lineas.push([ejSesion ? `🏃 ${ejSesion.texto}` : "", ...ejAlerta.map((l) => `${PUNTO[l.color]} ${l.texto}`)].filter(Boolean).join("\n"));
 	if (p.sinRellenar.length) lineas.push(`⚪ Sin rellenar: ${p.sinRellenar.join(", ")}`);
 	return {
 		title,
@@ -4314,6 +4430,7 @@ function textoParte(p) {
 		bloque("🍽 Nutrición", [...p.nutricion, ...prot]),
 		p.hidratacion ? bloque("💧 Hidratación", [p.hidratacion]) : "",
 		bloque("😴 Energía y descanso", p.descanso),
+		bloque("🏃 Ejercicio", p.ejercicio),
 		bloque("📌 Otros", p.otros),
 		p.notas ? `\n📝 Notas: ${p.notas}` : ""
 	].filter(Boolean).join("\n");
