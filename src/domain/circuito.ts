@@ -54,6 +54,18 @@ export const DESPUES: { key: string; label: string; alarma?: boolean }[] = [
 ]
 export const RECUPERA = ['Menos de 1 min', '1 a 1½ min', '1½ a 2 min', 'No ha bajado'] as const
 
+/** 0.59.0 · Sesión en capas: aeróbico y fuerza alternos, abriendo y cerrando con aeróbico. */
+export const esAerobico = (i: number) => PASOS_SANDWICH[i].tipo === 'bici'
+export const DESCANSOS = [0, 30, 60, 90, 120]
+export const textoDescanso = (s: number) => (s === 0 ? 'sin descanso' : s < 60 ? `${s} s` : `${Math.floor(s / 60)}${s % 60 === 30 ? '½' : s % 60 ? `:${String(s % 60).padStart(2, '0')}` : ''} min`)
+/** En cuánto bajó de 120, a partir del descanso y del pulso apuntados (misma escala que RECUPERA). `undefined` = no se puede saber. */
+export function recuperaDe(pulso?: number, descanso?: number, despues?: number): number | undefined {
+  if (descanso == null || despues == null || despues < 40) return undefined
+  if (pulso != null && pulso < PULSO_META) return undefined // no llegó a pasar de 120
+  if (despues >= PULSO_META) return descanso >= PAUSA_MAX_S ? 3 : undefined
+  return descanso < 60 ? 0 : descanso <= 90 ? 1 : 2
+}
+
 export type Semaforo = 'sin_revisar' | 'bien' | 'suave' | 'no'
 /** ¿Puede entrenar hoy? Regla propuesta con el plan de la entrenadora; pendiente de validar con el equipo. */
 export function semaforoEjercicio(c: CircuitoDia | undefined, log: DailyLog, phase: string): { nivel: Semaforo; titulo: string; texto: string } {
@@ -62,7 +74,7 @@ export function semaforoEjercicio(c: CircuitoDia | undefined, log: DailyLog, pha
   const fiebre = log.temp_max != null && log.temp_max >= 38
   if (max === 3 || fiebre) return { nivel: 'no', titulo: 'Hoy no se entrena', texto: `${fiebre ? `Temperatura de hoy: ${String(log.temp_max).replace('.', ',')} °C. ` : ''}Llamad a oncología.` }
   if (max === 2) return { nivel: 'no', titulo: 'Hoy no se entrena', texto: 'Descansar y comentarlo con el equipo.' }
-  if (!c?.antes?.nada && !marcados.length) return { nivel: 'sin_revisar', titulo: 'Falta revisar cómo está', texto: 'Tocad lo que tenga o «Nada de esto».' }
+  if (!c?.antes?.nada && !marcados.length) return { nivel: 'sin_revisar', titulo: 'Falta decir cómo está', texto: 'Tocad «Está bien» o lo que tenga.' }
   if (phase === 'en_ciclo') return { nivel: 'suave', titulo: 'Está en ciclo: muy suave', texto: 'Estos días tocan movilización y paseos cortos. El circuito, solo si el equipo del hospital lo ve bien.' }
   if (phase === 'valle') return { nivel: 'suave', titulo: 'Sesión suave', texto: 'Está en el valle (D7-14), aunque se encuentre bien: bici suave, sin exigencia y sin saltos.' }
   if (max === 1) return { nivel: 'suave', titulo: 'Sesión suave', texto: 'Bici suave y menos series. Si va a más, se para.' }
@@ -95,19 +107,29 @@ export function alertasEjercicio(log: DailyLog | undefined): { rojo: string[]; a
   if (!c) return { rojo, ambar }
   for (const a of ANTES) if (c.antes?.[a.key]) { if (a.nivel === 3) rojo.push(`Antes del ejercicio: ${a.label.toLowerCase()}`); else if (a.nivel === 2) ambar.push(`Antes del ejercicio: ${a.label.toLowerCase()}`) }
   for (const d of DESPUES) if (d.alarma && c.despues?.[d.key]) rojo.push(`En el ejercicio: ${d.label.toLowerCase()}`)
-  if (Object.values(c.recupera ?? {}).some((v) => v === 3)) ambar.push('El pulso no bajó de 120 tras 2 min de descanso: comentarlo con el equipo')
+  if (Object.values(c.recupera ?? {}).some((v) => v === 3) || (c.pulso_fin2 ?? 0) >= PULSO_META) ambar.push('El pulso no bajó de 120 tras 2 min de descanso: comentarlo con el equipo')
   return { rojo, ambar }
 }
+
+/** 0.59.0 · Cómo termina la sesión: fatiga, pulso al terminar y a los 2 minutos. */
+export const finSesion = (c: CircuitoDia | undefined) => !c ? '' : [
+  c.fatiga_fin != null ? `fatiga al terminar ${c.fatiga_fin}/10` : '',
+  c.pulso_fin ? `pulso al terminar ${c.pulso_fin}${c.pulso_fin2 ? `, a los 2 min ${c.pulso_fin2}` : ''}` : '',
+].filter(Boolean).join(' · ')
+export const pulsoMax = (c: CircuitoDia | undefined) => Math.max(0, ...Object.values(c?.pulso ?? {}), c?.pulso_fin ?? 0) || null
+export const descansoMedio = (c: CircuitoDia | undefined) => { const d = Object.values(c?.descanso ?? {}); return d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) : c?.descanso_aire ?? null }
 
 /** Resumen en una línea para la agenda, el parte y la exportación. */
 export function resumenCircuito(c: CircuitoDia | undefined): string {
   if (!c) return ''
-  const n = pasosHechos(c)
-  const rec = Object.values(c.recupera ?? {})
+  const n = pasosHechos(c), rec = Object.values(c.recupera ?? {}), max = pulsoMax(c), dm = descansoMedio(c)
   return [
-    c.tipo === 'aire' ? `Circuito al aire libre: ${n} ejercicios` : `Circuito sándwich: ${n} de ${PASOS_SANDWICH.length} pasos`,
+    c.tipo === 'aire' ? `Circuito al aire libre: ${n} ejercicios` : `Circuito sándwich: ${n} de ${PASOS_SANDWICH.length} bloques`,
     c.tipo !== 'aire' && minutosBici(c) ? `${minutosBici(c)} min de bici` : '',
     c.reposo ? `pulso en reposo ${c.reposo}` : '',
+    max ? `pulso más alto ${max}` : '',
     rec.length ? `bajó de 120 en la meta ${rec.filter((v) => v <= 1).length} de ${rec.length} veces` : '',
+    dm != null ? `descanso medio ${dm} s` : '',
+    finSesion(c),
   ].filter(Boolean).join(' · ')
 }

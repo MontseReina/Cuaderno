@@ -834,3 +834,33 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .resp-bola.f0, .resp-bola.f1 { transform: scale(1.22); }
 .resp-bola.f2 { transform: scale(.8); }
 @media (prefers-reduced-motion: reduce) { .resp-bola { transition: none; transform: none !important; } }
+
+/* 0.59.0 · El sándwich, a la vista en Ejercicio: capas de aeróbico y fuerza con pulso, descanso y fatiga final */
+.sw-h { margin: .8rem 0 0; font-size: 1.7rem; }
+.sw-capas { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; margin: .6rem 0 .2rem; }
+.sw-capas button { border: none; border-radius: 8px; min-height: 3.1rem; padding: .2rem 0; cursor: pointer; font: inherit; font-weight: 800; font-size: .8rem; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; background: #E6E8DD; color: #3D4126; }
+.sw-capas button.ae { background: #F6E0D3; color: #7F3812; }
+.sw-capas button.hecho { background: #3D4126; color: #FFFAF2; }
+.sw-capas button.ae.hecho { background: #A64F24; color: #fff; }
+.sw-capas button.on { outline: 3px solid #181818; outline-offset: 1px; }
+.sw-capas .emo { font-size: 1.15rem; }
+.sw-b { border-radius: 12px; margin-top: .45rem; background: #F1F2EA; border-left: 6px solid #3D4126; overflow: hidden; }
+.sw-b.ae { background: #FCF0E8; border-left-color: #B85C2E; }
+.sw-cab { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 3.3rem; padding: .5rem .7rem; border: none; background: none; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.sw-cab .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sw-cab .k { font-size: .72rem; font-weight: 800; letter-spacing: .06em; color: #3D4126; }
+.sw-b.ae .sw-cab .k { color: #8E4119; }
+.sw-cab .d { font-size: .86rem; color: #5B5648; }
+.sw-b.hecho .ej-num { background: #3D4126; border-color: #3D4126; color: #FFFAF2; }
+.sw-b.ae.hecho .ej-num { background: #A64F24; border-color: #A64F24; color: #fff; }
+.sw-form { padding: 0 .7rem .8rem; display: grid; gap: .7rem; }
+.sw-form .lab { font-weight: 700; font-size: .92rem; display: block; margin-bottom: .3rem; }
+.sw-op { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.6rem, 1fr)); gap: .35rem; }
+.sw-op .ej-sino { min-height: 2.75rem; font-size: .88rem; padding: .25rem; }
+.sw-pulso { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.sw-pulso .lab { margin: 0; }
+.sw-pulso .in { display: flex; align-items: center; gap: .35rem; flex: none; }
+.sw-pulso input { width: 5.2rem; min-height: 2.75rem; text-align: center; font-weight: 800; font-size: 1.1rem; }
+.sw-desc { background: #EAF1F1; border-radius: 10px; padding: .65rem; display: grid; gap: .55rem; }
+.sw-op.cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.sw-op.cinco .ej-sino { font-size: .82rem; }

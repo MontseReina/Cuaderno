@@ -1,3 +1,4 @@
+import { pasosHechos } from './circuito'
 import type { DailyLog } from '../store/types'
 import type { MedProgress } from './medication'
 import { tomada } from './kcal'
@@ -81,6 +82,7 @@ export function dayCompleteness(log: DailyLog | undefined, date: string, med?: M
       // 0.32.0: cuenta cualquier cosa apuntada en la agenda de Ejercicio, también «hoy no se ha hecho».
       done: has(log?.steps) || has(log?.activity_min) || Object.values(log?.activity ?? {}).some(Boolean)
         || Object.values(log?.extra?.move_after ?? {}).some(Boolean)
+        || pasosHechos(log?.extra?.circuito) > 0
         || Object.values(log?.extra?.mano ?? {}).some(Boolean)
         || Object.values(log?.extra?.functional ?? {}).some((v) => v !== undefined && v !== null && v !== '')
         || Object.values(log?.extra?.ex_no ?? {}).some(Boolean),

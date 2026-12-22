@@ -12,7 +12,6 @@ import { faseTexto } from '../domain/diaTratamiento'
 import { EFFORT_FACES, WALK_AID, WALK_STOP } from '../domain/catalogs'
 import { MANO_HORAS } from '../domain/avisos'
 import { Circuito, Respiracion } from '../components/Circuito'
-import { pasosHechos, resumenCircuito } from '../domain/circuito'
 
 /** Aviso del tramo del día según el día real tras la última sesión de quimio. */
 function tramo(phase: string, day: number | null, etiqueta?: string | null): string {
@@ -28,7 +27,6 @@ function tramo(phase: string, day: number | null, etiqueta?: string | null): str
 type Kind = 'fuerza' | 'aerobico'
 type View =
   | { v: 'agenda' }
-  | { v: 'circuito' }
   | { v: 'respiracion' }
   | { v: 'fuerza' }
   | { v: 'ejercicio'; i: number | null }
@@ -97,14 +95,14 @@ export default function Ejercicio() {
   let body: ReactNode
   if (view.v === 'fuerza' || view.v === 'ejercicio') body = <Fuerza {...props} all={all} sesion={fuerzaHoy[0]} view={view} marcar={marcar} />
   else if (view.v === 'aerobico') body = <Aerobico {...props} all={all} sesiones={aeroHoy} edit={view.edit} marcar={marcar} />
-  else if (view.v === 'circuito') body = <><Cabecera title="Poder del Rayo" date={date} onBack={plan.onSalir} sub="Plan de Celia: fuerza con bici o saltos en medio." /><Circuito {...plan} phase={ctx.phase} limites={limites} plaquetas={plaq} saltos={saltos} fuerza={fuerzaHoy} aero={aeroHoy} motivos={MOTIVOS} /></>
   else if (view.v === 'respiracion') body = <><Cabecera title="Respiración" date={date} onBack={plan.onSalir} sub="Plan de Celia · Poder del Aire. 10 minutos al día, siempre en el mismo momento." /><Respiracion {...plan} /></>
   else if (view.v === 'paseo') body = <Paseo {...props} />
   else if (view.v === 'mano') body = <Mano {...props} />
   else if (view.v === 'funcional') body = <Funcional {...props} />
   else if (view.v === 'otra') body = <Otra {...props} />
   else if (view.v === 'no') body = <NoHecho {...props} kind={view.kind} />
-  else body = <Agenda {...props} all={all} logs={logs} setDate={setDate} aviso={aviso} fuerza={fuerzaHoy} aero={aeroHoy} />
+  else body = <Agenda {...props} all={all} logs={logs} setDate={setDate} aviso={aviso} fuerza={fuerzaHoy} aero={aeroHoy}
+    sandwich={<Circuito key={date} {...plan} phase={ctx.phase} limites={limites} plaquetas={plaq} saltos={saltos} fuerza={fuerzaHoy} aero={aeroHoy} motivos={MOTIVOS} />} />
   return <div className="ej">{toastNode}{body}</div>
 }
 
@@ -129,7 +127,8 @@ function Cabecera({ title, date, onBack, sub }: { title: string; date: string; o
 }
 
 // ---------------------------------------------------------------- Agenda
-function Agenda({ date, draft, setView, all, logs, setDate, aviso, limites, fuerza, aero }: Comun & {
+function Agenda({ date, draft, setView, all, logs, setDate, aviso, fuerza, aero, sandwich }: Comun & {
+  sandwich: ReactNode
   all: ExerciseSession[]; logs: DailyLog[]; setDate: (d: string) => void; aviso: string; fuerza: ExerciseSession[]; aero: ExerciseSession[]
 }) {
   const hoy = todayStr()
@@ -181,18 +180,16 @@ function Agenda({ date, draft, setView, all, logs, setDate, aviso, limites, fuer
 
       {aviso && <div className="notice">{aviso}</div>}
 
-      <button type="button" className="circ-hero" onClick={() => setView({ v: 'circuito' })}>
-        <span className="small">Plan de Celia · Poder del Rayo</span>
-        <strong>{[0, 6].includes(new Date(date + 'T12:00').getDay()) && ex.circuito?.tipo !== 'sandwich' || ex.circuito?.tipo === 'aire' ? 'Circuito al aire libre' : 'Circuito sándwich'}</strong>
-        <span>{pasosHechos(ex.circuito) ? `${ex.circuito?.guardado ? '✓ ' : 'A medias · '}${resumenCircuito(ex.circuito)}` : 'Toca para ver los pasos y apuntar cómo está hoy'}</span>
-      </button>
+      {sandwich}
+
+      <h2 className="ej-mas">Lo demás del día</h2>
       <Tarjeta ico="re" title="Respiración 4 · 4 · 4" onClick={() => setView({ v: 'respiracion' })}
         sub="Plan de Celia · Poder del Aire · 10 minutos, siempre en el mismo momento" badge={(ex.respiracion?.min ?? 0) >= 10 ? '✓' : ex.respiracion?.min ? `${ex.respiracion.min}/10` : 'Falta'} ok={(ex.respiracion?.min ?? 0) >= 10} />
       <Tarjeta ico="fz" title="Fuerza" onClick={() => setView({ v: 'fuerza' })}
-        sub={ejercicios.length ? `${plural(ejercicios.length, 'ejercicio', 'ejercicios')}${fzMin ? ` · ${fzMin} min` : ''}` : no.fuerza ? `No se ha hecho · ${no.fuerza}` : 'Sin apuntar'}
+        sub={ejercicios.length ? `${plural(ejercicios.length, 'ejercicio', 'ejercicios')}${fzMin ? ` · ${fzMin} min` : ''}` : no.fuerza ? `No se ha hecho · ${no.fuerza}` : 'Se rellena sola al guardar el sándwich'}
         badge={ejercicios.length ? '✓' : no.fuerza ? '✗' : 'Falta'} ok={!!ejercicios.length} />
       <Tarjeta ico="ae" title="Aeróbico" onClick={() => setView({ v: 'aerobico', edit: aero.length ? null : 'nuevo' })}
-        sub={aero.length ? `${aero.map((s) => s.exercises.map((e) => e.name).join(', ') || 'Aeróbico').join(' · ')}${aeMin ? ` · ${aeMin} min` : ''}` : no.aerobico ? `No se ha hecho · ${no.aerobico}` : 'Bici, elíptica, nadar… sin apuntar'}
+        sub={aero.length ? `${aero.map((s) => s.exercises.map((e) => e.name).join(', ') || 'Aeróbico').join(' · ')}${aeMin ? ` · ${aeMin} min` : ''}` : no.aerobico ? `No se ha hecho · ${no.aerobico}` : 'Se rellena solo al guardar el sándwich'}
         badge={aero.length ? '✓' : no.aerobico ? '✗' : 'Falta'} ok={!!aero.length} />
       <Tarjeta ico="pa" title="Paseo y movimiento" onClick={() => setView({ v: 'paseo' })}
         sub={[`Después de comer ${nMv}/3`, f.walk_min ? `paseo ${f.walk_min} min` : '', draft.steps ? `${draft.steps} pasos` : ''].filter(Boolean).join(' · ')}
@@ -205,7 +202,6 @@ function Agenda({ date, draft, setView, all, logs, setDate, aviso, limites, fuer
         {otras.length ? `Otra actividad: ${otras.map((o) => o.label.toLowerCase()).join(', ')}${ex.other_min ? ` · ${ex.other_min} min` : ''}` : '+ Otra actividad (juego, fisio, en cama)'}
       </button>
 
-      {limites && <div className="notice"><strong>Límites de traumatología:</strong> {limites}</div>}
       <p className="muted small">Lo que no se marque cuenta como <strong>no realizado</strong>. Si no se ha podido hacer, mejor decirlo con el motivo.</p>
       <Historico />
     </div>

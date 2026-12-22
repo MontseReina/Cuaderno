@@ -285,6 +285,18 @@ export interface CircuitoDia {
   /** Ejercicios del circuito al aire libre. */
   aire?: Record<string, boolean>
   despues?: Record<string, boolean>
+  /** 0.59.0 · Pulso (ppm) justo al acabar cada bloque del sándwich. */
+  pulso?: Record<number, number>
+  /** 0.59.0 · Descanso tras cada bloque, en segundos (0 = sin descanso). */
+  descanso?: Record<number, number>
+  /** 0.59.0 · Pulso (ppm) al acabar ese descanso. */
+  pulso_desc?: Record<number, number>
+  /** 0.59.0 · Aire libre: descanso entre ejercicios, en segundos. */
+  descanso_aire?: number | null
+  /** 0.59.0 · Cómo termina la sesión: pulso al terminar, pulso a los 2 min y fatiga 0-10. */
+  pulso_fin?: number | null
+  pulso_fin2?: number | null
+  fatiga_fin?: number | null
   /** Hora a la que se guardó. */
   guardado?: string
 }
