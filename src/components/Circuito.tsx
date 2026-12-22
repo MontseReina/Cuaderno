@@ -113,6 +113,29 @@ export function Circuito({ date, draft, set, setExtra, cerrado, onSalir, phase, 
         <div className={'circ-sem ' + sem.nivel} role="status"><strong>{sem.titulo}</strong><span>{sem.texto}</span></div>
       </section>
 
+      {/* 0.58.0 · Los pasos se ven siempre; hasta revisar cómo está (o si hoy no se entrena) no se pueden marcar. */}
+      {!puede && (
+        <section className="card circ-previa">
+          <h2 className="circ-h">2. {c.tipo === 'aire' ? 'Uno de fuerza, uno de corazón' : `El circuito · ${PASOS_SANDWICH.length} pasos`}</h2>
+          <div className="notice">🔒 {sem.nivel === 'no' ? 'Hoy no se entrena: los pasos son solo para verlos.' : 'Para poder marcarlos, contestad antes «¿Cómo está ahora?».'}</div>
+          {c.tipo === 'sandwich' ? PASOS_SANDWICH.map((p, i) => (
+            <div key={i} className={'circ-paso ' + p.tipo + (c.pasos?.[i] ? ' hecho' : '')}>
+              <div className="circ-paso-cab">
+                <span className="ej-num">{c.pasos?.[i] ? '✓' : i + 1}</span>
+                <div className="circ-paso-txt"><strong>{p.titulo}{p.ejemplo ? ` · p. ej. ${p.ejemplo.toLowerCase()}` : ''}</strong><span>{p.texto}</span></div>
+              </div>
+            </div>
+          )) : (
+            <>
+              <strong className="small">Fuerza</strong>
+              <ul>{FUERZA_AIRE.map((e) => <li key={e.key}>{c.aire?.[e.key] ? '✓ ' : ''}{e.label}</li>)}</ul>
+              <strong className="small">Saltos{saltos ? '' : ' · bloqueados hasta el visto bueno de la fisio'}</strong>
+              <ul>{SALTOS_AIRE.map((e) => <li key={e.key}>{c.aire?.[e.key] ? '✓ ' : ''}{e.label}</li>)}</ul>
+            </>
+          )}
+        </section>
+      )}
+
       {puede && c.tipo === 'sandwich' && (
         <section className="card">
           <h2 className="circ-h">2. El circuito · {hechos} de {PASOS_SANDWICH.length}</h2>

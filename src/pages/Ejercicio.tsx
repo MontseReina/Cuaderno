@@ -97,8 +97,8 @@ export default function Ejercicio() {
   let body: ReactNode
   if (view.v === 'fuerza' || view.v === 'ejercicio') body = <Fuerza {...props} all={all} sesion={fuerzaHoy[0]} view={view} marcar={marcar} />
   else if (view.v === 'aerobico') body = <Aerobico {...props} all={all} sesiones={aeroHoy} edit={view.edit} marcar={marcar} />
-  else if (view.v === 'circuito') body = <><Cabecera title="Circuito de la entrenadora" date={date} onBack={plan.onSalir} /><Circuito {...plan} phase={ctx.phase} limites={limites} plaquetas={plaq} saltos={saltos} fuerza={fuerzaHoy} aero={aeroHoy} motivos={MOTIVOS} /></>
-  else if (view.v === 'respiracion') body = <><Cabecera title="Respiración" date={date} onBack={plan.onSalir} sub="10 minutos al día, siempre en el mismo momento." /><Respiracion {...plan} /></>
+  else if (view.v === 'circuito') body = <><Cabecera title="Poder del Rayo" date={date} onBack={plan.onSalir} sub="Plan de Celia: fuerza con bici o saltos en medio." /><Circuito {...plan} phase={ctx.phase} limites={limites} plaquetas={plaq} saltos={saltos} fuerza={fuerzaHoy} aero={aeroHoy} motivos={MOTIVOS} /></>
+  else if (view.v === 'respiracion') body = <><Cabecera title="Respiración" date={date} onBack={plan.onSalir} sub="Plan de Celia · Poder del Aire. 10 minutos al día, siempre en el mismo momento." /><Respiracion {...plan} /></>
   else if (view.v === 'paseo') body = <Paseo {...props} />
   else if (view.v === 'mano') body = <Mano {...props} />
   else if (view.v === 'funcional') body = <Funcional {...props} />
@@ -182,12 +182,12 @@ function Agenda({ date, draft, setView, all, logs, setDate, aviso, limites, fuer
       {aviso && <div className="notice">{aviso}</div>}
 
       <button type="button" className="circ-hero" onClick={() => setView({ v: 'circuito' })}>
-        <span className="small">Plan de la entrenadora</span>
+        <span className="small">Plan de Celia · Poder del Rayo</span>
         <strong>{[0, 6].includes(new Date(date + 'T12:00').getDay()) && ex.circuito?.tipo !== 'sandwich' || ex.circuito?.tipo === 'aire' ? 'Circuito al aire libre' : 'Circuito sándwich'}</strong>
-        <span>{pasosHechos(ex.circuito) ? `${ex.circuito?.guardado ? '✓ ' : 'A medias · '}${resumenCircuito(ex.circuito)}` : 'Toca para ver cómo está hoy y seguir los pasos'}</span>
+        <span>{pasosHechos(ex.circuito) ? `${ex.circuito?.guardado ? '✓ ' : 'A medias · '}${resumenCircuito(ex.circuito)}` : 'Toca para ver los pasos y apuntar cómo está hoy'}</span>
       </button>
       <Tarjeta ico="re" title="Respiración 4 · 4 · 4" onClick={() => setView({ v: 'respiracion' })}
-        sub="10 minutos, siempre en el mismo momento" badge={(ex.respiracion?.min ?? 0) >= 10 ? '✓' : ex.respiracion?.min ? `${ex.respiracion.min}/10` : 'Falta'} ok={(ex.respiracion?.min ?? 0) >= 10} />
+        sub="Plan de Celia · Poder del Aire · 10 minutos, siempre en el mismo momento" badge={(ex.respiracion?.min ?? 0) >= 10 ? '✓' : ex.respiracion?.min ? `${ex.respiracion.min}/10` : 'Falta'} ok={(ex.respiracion?.min ?? 0) >= 10} />
       <Tarjeta ico="fz" title="Fuerza" onClick={() => setView({ v: 'fuerza' })}
         sub={ejercicios.length ? `${plural(ejercicios.length, 'ejercicio', 'ejercicios')}${fzMin ? ` · ${fzMin} min` : ''}` : no.fuerza ? `No se ha hecho · ${no.fuerza}` : 'Sin apuntar'}
         badge={ejercicios.length ? '✓' : no.fuerza ? '✗' : 'Falta'} ok={!!ejercicios.length} />
