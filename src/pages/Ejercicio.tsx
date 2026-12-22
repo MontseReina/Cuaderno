@@ -11,6 +11,7 @@ import { confirmar } from '../components/Confirmar'
 import { faseTexto } from '../domain/diaTratamiento'
 import { EFFORT_FACES, WALK_AID, WALK_STOP } from '../domain/catalogs'
 import { MANO_HORAS } from '../domain/avisos'
+import { libresHechos } from '../domain/circuito'
 import { Circuito, Respiracion } from '../components/Circuito'
 
 /** Aviso del tramo del día según el día real tras la última sesión de quimio. */
@@ -89,6 +90,12 @@ export default function Ejercicio() {
   const ultSaltos = [...logs.filter((l) => l.date < date && l.extra?.saltos_ok).sort((a, b) => b.date.localeCompare(a.date)).map((l) => l.extra!.saltos_ok!)]
   const salto = draft.extra?.saltos_ok ?? ultSaltos[0]
   const saltos = salto && !salto.bloqueado ? salto : null
+  // Aire libre: lo escrito otros días sale como botón, para no volver a teclearlo.
+  const usados = useMemo(() => {
+    const n = { fuerza: [] as string[], aerobico: [] as string[] }
+    for (const l of [...logs].filter((l) => l.date < date).sort((a, b) => b.date.localeCompare(a.date))) for (const e of libresHechos(l.extra?.circuito)) if (!n[e.tipo].some((x) => x.toLowerCase() === e.nombre.trim().toLowerCase())) n[e.tipo].push(e.nombre.trim())
+    return n
+  }, [logs, date])
   const plan = { date, draft, set, setExtra, cerrado, onSalir: () => setView({ v: 'agenda' }) }
 
   const props = { date, draft, set, setExtra, setView, limites }
@@ -102,7 +109,7 @@ export default function Ejercicio() {
   else if (view.v === 'otra') body = <Otra {...props} />
   else if (view.v === 'no') body = <NoHecho {...props} kind={view.kind} />
   else body = <Agenda {...props} all={all} logs={logs} setDate={setDate} aviso={aviso} fuerza={fuerzaHoy} aero={aeroHoy}
-    sandwich={<Circuito key={date} {...plan} phase={ctx.phase} limites={limites} plaquetas={plaq} saltos={saltos} fuerza={fuerzaHoy} aero={aeroHoy} motivos={MOTIVOS} />} />
+    sandwich={<Circuito key={date} {...plan} phase={ctx.phase} limites={limites} plaquetas={plaq} saltos={saltos} fuerza={fuerzaHoy} aero={aeroHoy} motivos={MOTIVOS} usados={usados} />} />
   return <div className="ej">{toastNode}{body}</div>
 }
 

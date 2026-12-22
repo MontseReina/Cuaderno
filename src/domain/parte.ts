@@ -23,7 +23,7 @@
  *  Es puro (sin base de datos): lo usan la app (pantalla «Partes del día») y la función del servidor que lo manda. */
 import type { Cycle, DailyLog, Intake, MenuData, Patient, Product, VitalEntry, WeightEntry } from '../store/types'
 import { addDays } from './dates'
-import { alertasEjercicio, descansoMedio, finSesion, pasosHechos, pulsoMax, resumenCircuito, semaforoEjercicio, SALTOS_AIRE, PULSO_META } from './circuito'
+import { alertasEjercicio, descansoMedio, esSalto, finSesion, libresHechos, medidas, pasosHechos, pulsoMax, recuperas, resumenCircuito, semaforoEjercicio, textoLibre, PULSO_META } from './circuito'
 import { AYUNO_MAX_H, LOCATIONS, PREVENTIVE, STOOL_COLORS, SYMPTOMS, TOMAS, URINE_LABELS } from './catalogs'
 import { hambre, motivosNoTermina, resumenBoca, resumenHeces, resumenPiel, resumenTripa, resumenUnas } from './digestion'
 import { buildSignos, RANGOS_SIGNOS, type Alerta } from './informeSignosEjercicio'
@@ -384,10 +384,11 @@ export function buildParte(date: string, data: DatosParte): Parte {
     else out.ejercicio.push({ color: sem!.nivel === 'bien' ? 'verde' : 'amarillo', texto: `Antes: ${sem!.titulo}`, detalle: sem!.nivel === 'suave' ? sem!.texto : undefined })
     if (hechos) out.ejercicio.push({ color: 'verde', texto: resumenCircuito(c).split(' · ').filter((x) => !/^(pulso|bajó|descanso|fatiga)/.test(x)).join(' · ') })
     else if (sem!.nivel !== 'no') out.ejercicio.push({ color: 'gris', texto: 'No consta sesión de circuito' })
+    if (c.tipo === 'aire') for (const e of libresHechos(c)) out.ejercicio.push({ color: 'gris', texto: `${e.tipo === 'fuerza' ? '💪' : '🏃'} ${e.nombre.trim()}${textoLibre(e) ? `: ${textoLibre(e)}` : ''}${e.pulso ? ` · pulso ${e.pulso}` : ''}` })
     // Ajuste a la fase: en ciclo, el circuito solo con el visto bueno del hospital; en el valle, sin saltos.
     if (hechos && ctx.phase === 'en_ciclo') out.ejercicio.push({ color: 'naranja', texto: 'Circuito en días de ciclo: tocaba muy suave (movilización y paseos)', detalle: 'confirmar que el hospital lo ve bien' })
-    if (ctx.phase === 'valle' && c.tipo === 'aire' && SALTOS_AIRE.some((x) => c.aire?.[x.key])) out.ejercicio.push({ color: 'naranja', texto: 'Saltos en el valle (D7-14): tocaba sesión suave, sin saltos' })
-    const rec = Object.values(c.recupera ?? {})
+    if (ctx.phase === 'valle' && c.tipo === 'aire' && libresHechos(c).some((x) => esSalto(x.nombre))) out.ejercicio.push({ color: 'naranja', texto: 'Saltos en el valle (D7-14): tocaba sesión suave, sin saltos' })
+    const rec = recuperas(c)
     const max = pulsoMax(c)
     if (c.reposo || rec.length || max) {
       const enMeta = rec.filter((v) => v <= 1).length, noBajo = rec.filter((v) => v === 3).length
@@ -398,7 +399,7 @@ export function buildParte(date: string, data: DatosParte): Parte {
       })
     }
     // Volvió a empezar un bloque con el pulso aún en 120 o más (los de 2 min sin bajar ya salen arriba).
-    const altos = Object.entries(c.pulso_desc ?? {}).filter(([i, v]) => v >= PULSO_META && c.recupera?.[Number(i)] !== 3).length
+    const altos = medidas(c).filter((m) => (m.pulso_desc ?? 0) >= PULSO_META && m.rec !== 3).length
     if (altos) out.ejercicio.push({ color: 'naranja', texto: `Tras descansar seguía en ${PULSO_META} o más: ${altos} ${altos === 1 ? 'vez' : 'veces'}`, detalle: PEND })
     const dm = descansoMedio(c)
     if (hechos && dm != null) out.ejercicio.push({ color: 'gris', texto: `Descanso medio entre bloques: ${dm} s` })

@@ -270,6 +270,18 @@ export interface DailyExtra {
   igual_que_ayer?: { from: string; at: string } | null
 }
 
+/** 0.60.0 · Ejercicio al aire libre, escrito a mano. */
+export interface EjercicioLibre {
+  tipo: 'fuerza' | 'aerobico'
+  nombre: string
+  series?: number | null
+  reps?: number | null
+  kg?: number | null
+  min?: number | null
+  pulso?: number
+  descanso?: number
+  pulso_desc?: number
+}
 export interface CircuitoDia {
   tipo: 'sandwich' | 'aire'
   /** Pulso en reposo antes de empezar. */
@@ -284,6 +296,8 @@ export interface CircuitoDia {
   recupera?: Record<number, number>
   /** Ejercicios del circuito al aire libre. */
   aire?: Record<string, boolean>
+  /** 0.60.0 · Aire libre, escrito a mano (sustituye a `aire`, que queda para los días antiguos). */
+  libre?: EjercicioLibre[]
   despues?: Record<string, boolean>
   /** 0.59.0 · Pulso (ppm) justo al acabar cada bloque del sándwich. */
   pulso?: Record<number, number>

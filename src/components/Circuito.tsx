@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { currentPatientId, remove, save } from '../store'
-import type { CircuitoDia, DailyLog, ExerciseSession, SaltosOk } from '../store/types'
-import { ANTES, DESCANSOS, DESPUES, FUERZA_AIRE, PASOS_SANDWICH, PAUSA_MAX_S, PULSO_META, SALTOS_AIRE, ejerciciosDelCircuito, esAerobico, minutosBici, pasosHechos, recuperaDe, semaforoEjercicio, textoDescanso } from '../domain/circuito'
+import type { CircuitoDia, DailyLog, EjercicioLibre, ExerciseSession, SaltosOk } from '../store/types'
+import { aerobicosDelCircuito, esSalto, libresDe, nombreAerobico, recuperas, textoLibre, ANTES, DESCANSOS, DESPUES, PASOS_SANDWICH, PAUSA_MAX_S, PULSO_META, ejerciciosDelCircuito, esAerobico, minutosBici, pasosHechos, recuperaDe, semaforoEjercicio, textoDescanso } from '../domain/circuito'
 import { EFFORT_FACES } from '../domain/catalogs'
 import { fmtDate } from '../domain/dates'
 import { confirmar } from './Confirmar'
@@ -46,7 +46,8 @@ function Pulso({ label, value, onChange }: { label: string; value?: number | nul
 
 /** 0.59.0 · La práctica del día, a la vista en Ejercicio: cómo está, el sándwich por bloques (con pulso y descanso) y cómo termina.
  *  Se puede apuntar siempre, también por la noche: el semáforo avisa, pero no esconde ni bloquea los bloques. */
-export function Circuito({ date, draft, set, setExtra, cerrado, phase, limites, plaquetas, saltos, fuerza, aero, motivos }: Base & {
+export function Circuito({ date, draft, set, setExtra, cerrado, phase, limites, plaquetas, saltos, fuerza, aero, motivos, usados }: Base & {
+  usados: { fuerza: string[]; aerobico: string[] }
   phase: string; limites?: string | null; plaquetas: { valor: number; fecha: string } | null; saltos: SaltosOk | null
   fuerza: ExerciseSession[]; aero: ExerciseSession[]; motivos: string[]
 }) {
@@ -60,6 +61,7 @@ export function Circuito({ date, draft, set, setExtra, cerrado, phase, limites, 
   const pendiente = PASOS_SANDWICH.findIndex((_, i) => !c.pasos?.[i])
   const [abierto, setAbierto] = useState<number | null>(() => (pendiente >= 0 && !cerrado ? pendiente : null))
   const [crono, setCrono] = useState<{ i: number; t0: number } | null>(null)
+  const [libreAbierto, setLibreAbierto] = useState<number | null>(() => (cerrado || libresDe(c).length ? null : 0))
   const seg = useSegundos(crono?.t0 ?? null, PAUSA_MAX_S)
   const [noHoy, setNoHoy] = useState(false)
   const [quien, setQuien] = useState<string | null>(null)
@@ -88,7 +90,7 @@ export function Circuito({ date, draft, set, setExtra, cerrado, phase, limites, 
     setAbierto(sig >= 0 ? sig : null)
   }
   const borrarBloque = (i: number) => upd({ pasos: pon(c.pasos, i, undefined), pulso: pon(c.pulso, i, undefined), descanso: pon(c.descanso, i, undefined), pulso_desc: pon(c.pulso_desc, i, undefined), recupera: pon(c.recupera, i, undefined) })
-  const noBaja = Object.values(c.recupera ?? {}).some((v) => v === 3)
+  const noBaja = recuperas(c).some((v) => v === 3)
   const alarma = DESPUES.some((d) => d.alarma && c.despues?.[d.key])
 
   const guardar = async () => {
@@ -100,18 +102,18 @@ export function Circuito({ date, draft, set, setExtra, cerrado, phase, limites, 
       const nuevos = ejerciciosDelCircuito(c)
       const s = fuerza[0]
       const previos = s?.exercises ?? []
-      const lista = [...previos.filter((e) => !e.circuito), ...nuevos.map((n) => previos.find((e) => e.circuito && e.name === n.name) ?? n)]
+      const lista = [...previos.filter((e) => !e.circuito), ...nuevos.map((n) => (n.series ? undefined : previos.find((e) => e.circuito && e.name === n.name)) ?? n)]
       if (lista.length) await save('exercise_sessions', { ...(s ?? {}), ...comun, kind: 'fuerza', exercises: lista } as ExerciseSession)
       else if (s && previos.some((e) => e.circuito)) await remove('exercise_sessions', s.id)
       const b = aero.find((x) => x.exercises[0]?.circuito)
-      const min = c.tipo === 'sandwich' ? minutosBici(c) : 0
-      if (min) await save('exercise_sessions', { ...(b ?? {}), ...comun, kind: 'aerobico', exercises: [{ ...(b?.exercises[0] ?? {}), name: 'Bicicleta', circuito: true }], minutes: min } as ExerciseSession)
+      const min = minutosBici(c), que = aerobicosDelCircuito(c)
+      if (que) await save('exercise_sessions', { ...(b ?? {}), ...comun, kind: 'aerobico', exercises: [{ ...(b?.exercises[0] ?? {}), name: que, circuito: true }], minutes: min || null } as ExerciseSession)
       else if (b) await remove('exercise_sessions', b.id)
       const otrosAero = aero.some((x) => x !== b)
-      set('activity', { ...(draft.activity ?? {}), fuerza: lista.length > 0, aerobico: !!min || otrosAero })
+      set('activity', { ...(draft.activity ?? {}), fuerza: lista.length > 0, aerobico: !!que || otrosAero })
       const no = { ...(draft.extra?.ex_no ?? {}) }
       if (lista.length) delete no.fuerza
-      if (min) delete no.aerobico
+      if (que) delete no.aerobico
       const d = new Date()
       setExtra({ ex_no: no, circuito: { ...c, guardado: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` } })
       setAbierto(null)
@@ -124,6 +126,43 @@ export function Circuito({ date, draft, set, setExtra, cerrado, phase, limites, 
     <div className="sw-op cinco">
       {DESCANSOS.map((s) => <button key={s} type="button" className={'ej-sino' + (valor === s ? ' on' : '')} aria-pressed={valor === s} onClick={() => poner(valor === s ? undefined : s)}>{s === 0 ? 'Nada' : textoDescanso(s)}</button>)}
     </div>
+  )
+
+  type Med = { pulso?: number; descanso?: number; pulso_desc?: number }
+  /** Pulso al acabar, descanso (botones o cronómetro) y pulso tras descansar: igual en el gimnasio y al aire libre. */
+  const medidasBloque = (i: number, m: Med, poner: (p: Med) => void) => {
+    const corre = crono?.i === i
+    return (
+      <>
+        <Pulso label="Pulso al acabar" value={m.pulso} onChange={(x) => poner({ pulso: x })} />
+        <div className="sw-desc">
+          <span className="lab" style={{ margin: 0 }}>⏱ ¿Cuánto descansa?</span>
+          {Descanso({ valor: m.descanso, poner: (x) => { setCrono(null); poner({ descanso: x }) } })}
+          <button type="button" className="btn secondary block" onClick={() => { if (corre) { poner({ descanso: seg }); setCrono(null) } else setCrono({ i, t0: Date.now() }) }}>{corre ? `Parar y apuntar · ${mmss(seg)}` : 'Cronometrar el descanso'}</button>
+          {corre && seg >= PAUSA_MAX_S && <span className="small" role="alert"><strong>Ya van 2 minutos.</strong> Mirad el pulso.</span>}
+          <Pulso label="Pulso tras descansar" value={m.pulso_desc} onChange={(x) => poner({ pulso_desc: x })} />
+          <span className="muted small">Meta de Celia: bajar de {PULSO_META} en 1–1½ min. Sin reloj: latidos en 15 segundos × 4.</span>
+        </div>
+      </>
+    )
+  }
+  const detMed = (m: Med) => [m.pulso ? `❤️ ${m.pulso}` : '', m.descanso != null ? (m.descanso ? `descanso ${textoDescanso(m.descanso)}` : 'sin descanso') + (m.pulso_desc ? ` → ❤️ ${m.pulso_desc}` : '') : ''].filter(Boolean)
+
+  // ---------- 0.60.0 · Aire libre: los ejercicios se escriben a mano, de fuerza o aeróbicos ----------
+  // Si aún no hay nada se enseñan cuatro huecos (fuerza, aeróbico, fuerza, aeróbico); los que queden sin nombre no cuentan.
+  const guardados = libresDe(c)
+  const libres: EjercicioLibre[] = guardados.length ? guardados : cerrado ? [] : [{ tipo: 'fuerza', nombre: '' }, { tipo: 'aerobico', nombre: '' }, { tipo: 'fuerza', nombre: '' }, { tipo: 'aerobico', nombre: '' }]
+  const ponLibre = (i: number, p: Partial<EjercicioLibre>) => upd({ libre: libres.map((e, j) => (j === i ? { ...e, ...p } : e)) })
+  const conNombre = libres.filter((e) => e.nombre.trim())
+  const faltaCierre = conNombre.length > 0 && conNombre[conNombre.length - 1].tipo === 'fuerza'
+  const anadir = (tipo: EjercicioLibre['tipo']) => { upd({ libre: [...libres, { tipo, nombre: '' }] }); setLibreAbierto(libres.length); setCrono(null) }
+  const sugerencias = (t: EjercicioLibre['tipo']) => {
+    const base = t === 'fuerza' ? ['Sentadillas', 'Piernas con pesas en los tobillos', 'Gomas: piernas hacia fuera', 'Gomas: pecho y espalda, con un brazo', 'Abdominales'] : ['Tabata', 'Caminar deprisa', 'Bici', ...(saltos && sem.nivel === 'bien' ? ['Saltos en zigzag', 'Saltos de lado a lado', 'Sentadilla con salto'] : [])]
+    const mios = usados[t].filter((x) => t === 'fuerza' || !esSalto(x) || (saltos && sem.nivel === 'bien'))
+    return [...mios, ...base.filter((x) => !mios.some((m) => m.toLowerCase() === x.toLowerCase()))].slice(0, 8)
+  }
+  const Num = (label: string, value: number | null | undefined, on: (v: number | null) => void, paso?: string) => (
+    <label key={label} className="sw-num"><span className="small">{label}</span><input type="number" inputMode={paso ? 'decimal' : 'numeric'} step={paso} min={0} placeholder="—" value={value ?? ''} onChange={(e) => on(pide(e.target.value) ?? null)} /></label>
   )
 
   return (
@@ -159,38 +198,31 @@ export function Circuito({ date, draft, set, setExtra, cerrado, phase, limites, 
           </div>
           <p className="muted small" style={{ margin: 0 }}>Tocad un bloque para apuntarlo. Si un día hace menos, dejad el resto en blanco.</p>
           {PASOS_SANDWICH.map((p, i) => {
-            const v = c.pasos?.[i], ae = esAerobico(i), ultimo = i === PASOS_SANDWICH.length - 1, corre = crono?.i === i
-            const det = [typeof v === 'number' ? `${v} min` : v === 'abd' ? '3 min de abdominales' : '', c.pulso?.[i] ? `❤️ ${c.pulso[i]}` : '', c.descanso?.[i] != null ? (c.descanso[i] ? `descanso ${textoDescanso(c.descanso[i])}` : 'sin descanso') + (c.pulso_desc?.[i] ? ` → ❤️ ${c.pulso_desc[i]}` : '') : ''].filter(Boolean).join(' · ')
+            const v = c.pasos?.[i], ae = esAerobico(i), ultimo = i === PASOS_SANDWICH.length - 1
+            const det = [typeof v === 'number' ? `${v} min` : v === 'abd' ? '3 min de abdominales' : '', ...detMed({ pulso: c.pulso?.[i], descanso: c.descanso?.[i], pulso_desc: c.pulso_desc?.[i] })].filter(Boolean).join(' · ')
             return (
               <div key={i} className={'sw-b ' + (ae ? 'ae' : 'fz') + (v ? ' hecho' : '')}>
                 <button type="button" className="sw-cab" aria-expanded={abierto === i} onClick={() => setAbierto(abierto === i ? null : i)}>
                   <span className="ej-num">{v ? '✓' : i + 1}</span>
-                  <span className="t"><span className="k">{ae ? 'AERÓBICO' : 'FUERZA'}{ultimo ? ' · CIERRE' : ''}</span><strong>{p.tipo === 'maquina' ? (c.nombres?.[i] || (p.ejemplo ?? p.titulo)) : p.titulo}</strong><span className="d">{det || (v ? 'hecho' : p.texto)}</span></span>
+                  <span className="t"><span className="k">{ae ? 'AERÓBICO' : 'FUERZA'}{ultimo ? ' · CIERRE' : ''}</span><strong>{ae ? nombreAerobico(c, i) : c.nombres?.[i] || (p.ejemplo ?? p.titulo)}</strong><span className="d">{det || (v ? 'hecho' : p.texto)}</span></span>
                   <span aria-hidden="true">{abierto === i ? '▴' : '▾'}</span>
                 </button>
                 {abierto === i && (
                   <div className="sw-form">
                     {ae ? (
+                      <><label><span className="lab">¿Qué aeróbico?</span><input type="text" value={c.nombres?.[i] ?? 'Bici'} onChange={(e) => upd({ nombres: { ...(c.nombres ?? {}), [i]: e.target.value } })} /></label>
                       <div><span className="lab">Minutos</span>
                         <div className="sw-op">
                           {[3, 5, 8, 10].map((m) => <button key={m} type="button" className={'ej-sino' + (v === m ? ' on' : '')} aria-pressed={v === m} onClick={() => hacer(i, v === m ? undefined : m)}>{m}</button>)}
                           <button type="button" className={'ej-sino' + (v === 'abd' ? ' on' : '')} style={{ gridColumn: '1 / -1' }} aria-pressed={v === 'abd'} onClick={() => hacer(i, v === 'abd' ? undefined : 'abd')}>Bici ocupada: 3 min de abdominales</button>
                         </div>
-                      </div>
+                      </div></>
                     ) : p.tipo === 'maquina' && (
                       <label><span className="lab">¿Qué ejercicio?</span><input type="text" value={c.nombres?.[i] ?? p.ejemplo ?? ''} onChange={(e) => upd({ nombres: { ...(c.nombres ?? {}), [i]: e.target.value } })} /></label>
                     )}
                     {!ultimo && (
                       <>
-                        <Pulso label="Pulso al acabar" value={c.pulso?.[i]} onChange={(x) => medir(i, { pulso: x })} />
-                        <div className="sw-desc">
-                          <span className="lab" style={{ margin: 0 }}>⏱ ¿Cuánto descansa?</span>
-                          {Descanso({ valor: c.descanso?.[i], poner: (x) => { setCrono(null); medir(i, { descanso: x }) } })}
-                          <button type="button" className="btn secondary block" onClick={() => { if (corre) { medir(i, { descanso: seg }); setCrono(null) } else setCrono({ i, t0: Date.now() }) }}>{corre ? `Parar y apuntar · ${mmss(seg)}` : 'Cronometrar el descanso'}</button>
-                          {corre && seg >= PAUSA_MAX_S && <span className="small" role="alert"><strong>Ya van 2 minutos.</strong> Mirad el pulso.</span>}
-                          <Pulso label="Pulso tras descansar" value={c.pulso_desc?.[i]} onChange={(x) => medir(i, { pulso_desc: x })} />
-                          <span className="muted small">Meta de Celia: bajar de {PULSO_META} en 1–1½ min. Sin reloj: latidos en 15 segundos × 4.</span>
-                        </div>
+                        {medidasBloque(i, { pulso: c.pulso?.[i], descanso: c.descanso?.[i], pulso_desc: c.pulso_desc?.[i] }, (x) => medir(i, x))}
                       </>
                     )}
                     {ultimo && <span className="muted small">El pulso y la fatiga del final se apuntan abajo, en «Cómo termina».</span>}
@@ -207,35 +239,64 @@ export function Circuito({ date, draft, set, setExtra, cerrado, phase, limites, 
 
       {c.tipo === 'aire' && (
         <section className="card">
-          <h3 className="circ-h">2 · Uno de fuerza, uno de corazón</h3>
-          <p className="muted small">Y vuelta a empezar. Tocad lo que haya hecho.</p>
-          <div className="circ-lista">
-            {FUERZA_AIRE.map((e) => <button key={e.key} type="button" className={'ej-sino' + (c.aire?.[e.key] ? ' on' : '')} aria-pressed={!!c.aire?.[e.key]} onClick={() => upd({ aire: { ...(c.aire ?? {}), [e.key]: !c.aire?.[e.key] } })}>{c.aire?.[e.key] ? '✓ ' : ''}{e.label}</button>)}
-          </div>
-          <h3>Saltos</h3>
-          {!saltos ? (
-            <>
-              <div className="notice">🔒 <strong>Bloqueados</strong> hasta que la fisio dé el visto bueno y el equipo diga a partir de qué cifra de plaquetas puede saltar. Mientras tanto, para subir el pulso: caminar deprisa o bici, si la fisio está de acuerdo.</div>
-              {quien == null ? <button type="button" className="btn secondary block" onClick={() => setQuien('')}>Ya hay visto bueno: apuntarlo</button> : (
-                <>
-                  <label className="field"><span>¿Quién lo ha dicho y con qué límites?</span><input type="text" value={quien} placeholder="Ej.: la fisio, con plaquetas por encima de…" onChange={(e) => setQuien(e.target.value)} /></label>
-                  <button type="button" className="btn block" disabled={quien.trim().length < 4} onClick={() => { setExtra({ saltos_ok: { quien: quien.trim(), fecha: date } }); setQuien(null) }}>Guardar el visto bueno</button>
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="muted small">Visto bueno del {fmtDate(saltos.fecha)}: {saltos.quien}</div>
-              {sem.nivel !== 'bien' ? <div className="notice">{sem.nivel === 'sin_revisar' ? 'Para los saltos, decid antes cómo está.' : 'Hoy, sin saltos.'}</div> : (
-                <div className="circ-lista">
-                  {SALTOS_AIRE.map((e) => <button key={e.key} type="button" className={'ej-sino' + (c.aire?.[e.key] ? ' on' : '')} aria-pressed={!!c.aire?.[e.key]} onClick={() => upd({ aire: { ...(c.aire ?? {}), [e.key]: !c.aire?.[e.key] } })}>{c.aire?.[e.key] ? '✓ ' : ''}{e.label}</button>)}
-                </div>
-              )}
-              <button type="button" className="btn sm ghost" style={{ marginTop: '.5rem' }} onClick={async () => { if (await confirmar('¿Volver a bloquear los saltos?', { aceptar: 'Bloquear' })) setExtra({ saltos_ok: { quien: '', fecha: date, bloqueado: true } }) }}>Volver a bloquear</button>
-            </>
+          <h3 className="circ-h">2 · Al aire libre · {conNombre.length} {conNombre.length === 1 ? 'ejercicio' : 'ejercicios'}</h3>
+          <p className="muted small" style={{ margin: 0 }}>Escribid lo que hace, en orden: fuerza, aeróbico, fuerza… y cerrad con aeróbico. Lo que quede sin nombre no cuenta.</p>
+          {libres.map((e, i) => {
+            const ae = e.tipo === 'aerobico', on = libreAbierto === i, nombre = e.nombre.trim()
+            const det = [textoLibre(e), ...detMed(e)].filter(Boolean).join(' · ')
+            return (
+              <div key={i} className={'sw-b ' + (ae ? 'ae' : 'fz') + (nombre ? ' hecho' : '')}>
+                <button type="button" className="sw-cab" aria-expanded={on} onClick={() => { setCrono(null); setLibreAbierto(on ? null : i) }}>
+                  <span className="ej-num">{i + 1}</span>
+                  <span className="t"><span className="k">{ae ? 'AERÓBICO' : 'FUERZA'}</span>{nombre ? <strong>{nombre}</strong> : <span className="vacio">Tocad para escribirlo</span>}{det && <span className="d">{det}</span>}</span>
+                  <span aria-hidden="true">{on ? '▴' : '▾'}</span>
+                </button>
+                {on && (
+                  <div className="sw-form">
+                    <div className="circ-dos" style={{ marginTop: 0 }}>
+                      {(['fuerza', 'aerobico'] as const).map((t) => <button key={t} type="button" className={'ej-sino' + (e.tipo === t ? ' on' : '')} aria-pressed={e.tipo === t} onClick={() => ponLibre(i, { tipo: t })}>{t === 'fuerza' ? '💪 Fuerza' : '🏃 Aeróbico'}</button>)}
+                    </div>
+                    <div>
+                      <label><span className="lab">¿Qué ha hecho?</span><input type="text" value={e.nombre} placeholder={ae ? 'Ej.: tabata, saltos en zigzag…' : 'Ej.: sentadillas con goma…'} onChange={(x) => ponLibre(i, { nombre: x.target.value })} /></label>
+                      {!nombre && <div className="chips-wrap">{sugerencias(e.tipo).map((x) => <button key={x} type="button" className="chip" onClick={() => ponLibre(i, { nombre: x })}>{x}</button>)}</div>}
+                    </div>
+                    {esSalto(nombre) && (!saltos || sem.nivel === 'suave' || sem.nivel === 'no') && (
+                      <div className="notice" style={{ margin: 0 }}>⚠️ {!saltos ? 'Los saltos esperan el visto bueno de la fisio y la cifra de plaquetas del equipo. Si ya los ha hecho, apuntadlo igual y comentadlo.' : 'Hoy tocaba sin saltos. Si ya los ha hecho, apuntadlo igual y comentadlo.'}</div>
+                    )}
+                    <div className={ae ? 'circ-dos' : 'sw-tres'} style={{ marginTop: 0 }}>
+                      {ae ? [Num('Minutos', e.min, (v) => ponLibre(i, { min: v })), Num('Repeticiones', e.reps, (v) => ponLibre(i, { reps: v }))]
+                        : [Num('Series', e.series, (v) => ponLibre(i, { series: v })), Num('Repeticiones', e.reps, (v) => ponLibre(i, { reps: v })), Num('Peso (kg)', e.kg, (v) => ponLibre(i, { kg: v }), '0.5')]}
+                    </div>
+                    {medidasBloque(100 + i, e, (p) => ponLibre(i, p))}
+                    <button type="button" className="btn block" disabled={!nombre} onClick={() => { setCrono(null); setLibreAbierto(i + 1 < libres.length ? i + 1 : null) }}>{!nombre ? 'Escribid antes el ejercicio' : i + 1 < libres.length ? 'Hecho, siguiente' : 'Hecho'}</button>
+                    <button type="button" className="btn sm ghost" onClick={() => { upd({ libre: libres.filter((_, j) => j !== i) }); setLibreAbierto(null); setCrono(null) }}>Quitar este ejercicio</button>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+          {!cerrado && (
+            <div className="circ-dos">
+              <button type="button" className="btn secondary" onClick={() => anadir('fuerza')}>+ Fuerza</button>
+              <button type="button" className="btn secondary" onClick={() => anadir('aerobico')}>+ Aeróbico</button>
+            </div>
           )}
-          <h3>⏱ Descanso entre ejercicios</h3>
-          {Descanso({ valor: c.descanso_aire, poner: (x) => upd({ descanso_aire: x ?? null }) })}
+          {faltaCierre && <p className="small" style={{ margin: '.6rem 0 0' }}>Falta cerrar con aeróbico.</p>}
+          {noBaja && <div className="circ-sem no" role="alert"><strong>Terminad la sesión</strong><span>El pulso no ha bajado de {PULSO_META} tras 2 minutos. Descansar, guardarlo y comentarlo con el equipo.</span></div>}
+          <details style={{ marginTop: '.8rem' }}>
+            <summary className="small"><strong>Saltos:</strong> {saltos ? `visto bueno del ${fmtDate(saltos.fecha)}` : 'pendientes del visto bueno de la fisio'}</summary>
+            {!saltos ? (quien == null ? <button type="button" className="btn secondary block" style={{ marginTop: '.5rem' }} onClick={() => setQuien('')}>Ya hay visto bueno: apuntarlo</button> : (
+              <>
+                <label className="field"><span>¿Quién lo ha dicho y con qué límites?</span><input type="text" value={quien} placeholder="Ej.: la fisio, con plaquetas por encima de…" onChange={(e) => setQuien(e.target.value)} /></label>
+                <button type="button" className="btn block" disabled={quien.trim().length < 4} onClick={() => { setExtra({ saltos_ok: { quien: quien.trim(), fecha: date } }); setQuien(null) }}>Guardar el visto bueno</button>
+              </>
+            )) : (
+              <>
+                <p className="muted small">{saltos.quien}</p>
+                <button type="button" className="btn sm ghost" onClick={async () => { if (await confirmar('¿Volver a bloquear los saltos?', { aceptar: 'Bloquear' })) setExtra({ saltos_ok: { quien: '', fecha: date, bloqueado: true } }) }}>Volver a bloquear</button>
+              </>
+            )}
+          </details>
         </section>
       )}
 

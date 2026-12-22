@@ -1096,6 +1096,13 @@ const DESPUES = [
 		label: "Náuseas"
 	}
 ];
+/** En cuánto bajó de 120, a partir del descanso y del pulso apuntados (misma escala que RECUPERA). `undefined` = no se puede saber. */
+function recuperaDe(pulso, descanso, despues) {
+	if (descanso == null || despues == null || despues < 40) return void 0;
+	if (pulso != null && pulso < 120) return void 0;
+	if (despues >= 120) return descanso >= 120 ? 3 : void 0;
+	return descanso < 60 ? 0 : descanso <= 90 ? 1 : 2;
+}
 /** ¿Puede entrenar hoy? Regla propuesta con el plan de la entrenadora; pendiente de validar con el equipo. */
 function semaforoEjercicio(c, log, phase) {
 	const marcados = ANTES.filter((a) => c?.antes?.[a.key]);
@@ -1138,8 +1145,39 @@ function semaforoEjercicio(c, log, phase) {
 	};
 }
 const bicis = (c) => PASOS_SANDWICH.map((p, i) => p.tipo === "bici" ? c?.pasos?.[i] : void 0);
-const minutosBici = (c) => bicis(c).reduce((a, v) => a + (typeof v === "number" ? v : 0), 0);
-const pasosHechos = (c) => c?.tipo === "aire" ? [...FUERZA_AIRE, ...SALTOS_AIRE].filter((e) => c.aire?.[e.key]).length : PASOS_SANDWICH.filter((_, i) => c?.pasos?.[i]).length;
+/** Ejercicios al aire libre del día; los días de antes de la 0.60.0 salen de la lista fija que había. */
+const libresDe = (c) => c?.libre ?? [...FUERZA_AIRE.filter((e) => c?.aire?.[e.key]).map((e) => ({
+	tipo: "fuerza",
+	nombre: e.label
+})), ...SALTOS_AIRE.filter((e) => c?.aire?.[e.key]).map((e) => ({
+	tipo: "aerobico",
+	nombre: e.label
+}))];
+/** Solo cuentan los que tienen nombre. */
+const libresHechos = (c) => libresDe(c).filter((e) => e.nombre.trim());
+const esSalto = (nombre) => /salt|comba|burpee|jumping/i.test(nombre);
+const textoLibre = (e) => [
+	e.tipo === "aerobico" && e.min ? `${e.min} min` : "",
+	e.tipo === "fuerza" && e.series ? `${e.series} ${e.series === 1 ? "serie" : "series"}${e.reps ? ` de ${e.reps}` : ""}` : e.reps ? `${e.reps} rep.` : "",
+	e.tipo === "fuerza" && e.kg ? `${String(e.kg).replace(".", ",")} kg` : ""
+].filter(Boolean).join(" · ");
+/** Pulso y descanso de cada bloque del circuito que toca (gimnasio o aire libre). */
+function medidas(c) {
+	if (!c) return [];
+	if (c.tipo === "aire") return libresHechos(c).map((e) => ({
+		...e,
+		rec: recuperaDe(e.pulso, e.descanso, e.pulso_desc)
+	}));
+	return PASOS_SANDWICH.map((_, i) => ({
+		pulso: c.pulso?.[i],
+		descanso: c.descanso?.[i],
+		pulso_desc: c.pulso_desc?.[i],
+		rec: c.recupera?.[i]
+	}));
+}
+const recuperas = (c) => medidas(c).map((m) => m.rec).filter((v) => v != null);
+const minutosBici = (c) => c?.tipo === "aire" ? libresHechos(c).reduce((a, e) => a + (e.tipo === "aerobico" ? e.min ?? 0 : 0), 0) : bicis(c).reduce((a, v) => a + (typeof v === "number" ? v : 0), 0);
+const pasosHechos = (c) => c?.tipo === "aire" ? libresHechos(c).length : PASOS_SANDWICH.filter((_, i) => c?.pasos?.[i]).length;
 /** Lo que el ejercicio aporta al semáforo del día. */
 function alertasEjercicio(log) {
 	const c = log?.extra?.circuito;
@@ -1153,7 +1191,7 @@ function alertasEjercicio(log) {
 		else if (a.nivel === 2) ambar.push(`Antes del ejercicio: ${a.label.toLowerCase()}`);
 	}
 	for (const d of DESPUES) if (d.alarma && c.despues?.[d.key]) rojo.push(`En el ejercicio: ${d.label.toLowerCase()}`);
-	if (Object.values(c.recupera ?? {}).some((v) => v === 3) || (c.pulso_fin2 ?? 0) >= 120) ambar.push("El pulso no bajó de 120 tras 2 min de descanso: comentarlo con el equipo");
+	if (recuperas(c).some((v) => v === 3) || (c.pulso_fin2 ?? 0) >= 120) ambar.push("El pulso no bajó de 120 tras 2 min de descanso: comentarlo con el equipo");
 	return {
 		rojo,
 		ambar
@@ -1161,18 +1199,18 @@ function alertasEjercicio(log) {
 }
 /** 0.59.0 · Cómo termina la sesión: fatiga, pulso al terminar y a los 2 minutos. */
 const finSesion = (c) => !c ? "" : [c.fatiga_fin != null ? `fatiga al terminar ${c.fatiga_fin}/10` : "", c.pulso_fin ? `pulso al terminar ${c.pulso_fin}${c.pulso_fin2 ? `, a los 2 min ${c.pulso_fin2}` : ""}` : ""].filter(Boolean).join(" · ");
-const pulsoMax = (c) => Math.max(0, ...Object.values(c?.pulso ?? {}), c?.pulso_fin ?? 0) || null;
+const pulsoMax = (c) => Math.max(0, ...medidas(c).map((m) => m.pulso ?? 0), c?.pulso_fin ?? 0) || null;
 const descansoMedio = (c) => {
-	const d = Object.values(c?.descanso ?? {});
+	const d = medidas(c).map((m) => m.descanso).filter((x) => x != null);
 	return d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) : c?.descanso_aire ?? null;
 };
 /** Resumen en una línea para la agenda, el parte y la exportación. */
 function resumenCircuito(c) {
 	if (!c) return "";
-	const n = pasosHechos(c), rec = Object.values(c.recupera ?? {}), max = pulsoMax(c), dm = descansoMedio(c);
+	const n = pasosHechos(c), rec = recuperas(c), max = pulsoMax(c), dm = descansoMedio(c);
 	return [
-		c.tipo === "aire" ? `Circuito al aire libre: ${n} ejercicios` : `Circuito sándwich: ${n} de ${PASOS_SANDWICH.length} bloques`,
-		c.tipo !== "aire" && minutosBici(c) ? `${minutosBici(c)} min de bici` : "",
+		c.tipo === "aire" ? `Circuito al aire libre: ${n} ${n === 1 ? "ejercicio" : "ejercicios"}` : `Circuito sándwich: ${n} de ${PASOS_SANDWICH.length} bloques`,
+		minutosBici(c) ? `${minutosBici(c)} min de aeróbico` : "",
 		c.reposo ? `pulso en reposo ${c.reposo}` : "",
 		max ? `pulso más alto ${max}` : "",
 		rec.length ? `bajó de 120 en la meta ${rec.filter((v) => v <= 1).length} de ${rec.length} veces` : "",
@@ -4281,16 +4319,20 @@ function buildParte(date, data) {
 			color: "gris",
 			texto: "No consta sesión de circuito"
 		});
+		if (c.tipo === "aire") for (const e of libresHechos(c)) out.ejercicio.push({
+			color: "gris",
+			texto: `${e.tipo === "fuerza" ? "💪" : "🏃"} ${e.nombre.trim()}${textoLibre(e) ? `: ${textoLibre(e)}` : ""}${e.pulso ? ` · pulso ${e.pulso}` : ""}`
+		});
 		if (hechos && ctx.phase === "en_ciclo") out.ejercicio.push({
 			color: "naranja",
 			texto: "Circuito en días de ciclo: tocaba muy suave (movilización y paseos)",
 			detalle: "confirmar que el hospital lo ve bien"
 		});
-		if (ctx.phase === "valle" && c.tipo === "aire" && SALTOS_AIRE.some((x) => c.aire?.[x.key])) out.ejercicio.push({
+		if (ctx.phase === "valle" && c.tipo === "aire" && libresHechos(c).some((x) => esSalto(x.nombre))) out.ejercicio.push({
 			color: "naranja",
 			texto: "Saltos en el valle (D7-14): tocaba sesión suave, sin saltos"
 		});
-		const rec = Object.values(c.recupera ?? {});
+		const rec = recuperas(c);
 		const max = pulsoMax(c);
 		if (c.reposo || rec.length || max) {
 			const enMeta = rec.filter((v) => v <= 1).length, noBajo = rec.filter((v) => v === 3).length;
@@ -4305,7 +4347,7 @@ function buildParte(date, data) {
 				detalle: PEND
 			});
 		}
-		const altos = Object.entries(c.pulso_desc ?? {}).filter(([i, v]) => v >= 120 && c.recupera?.[Number(i)] !== 3).length;
+		const altos = medidas(c).filter((m) => (m.pulso_desc ?? 0) >= 120 && m.rec !== 3).length;
 		if (altos) out.ejercicio.push({
 			color: "naranja",
 			texto: `Tras descansar seguía en 120 o más: ${altos} ${altos === 1 ? "vez" : "veces"}`,

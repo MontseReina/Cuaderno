@@ -864,3 +864,10 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .sw-desc { background: #EAF1F1; border-radius: 10px; padding: .65rem; display: grid; gap: .55rem; }
 .sw-op.cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .sw-op.cinco .ej-sino { font-size: .82rem; }
+/* 0.60.0 · Aire libre escrito a mano */
+.sw-tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.sw-num { display: grid; gap: .2rem; font-weight: 700; }
+.sw-num input { width: 100%; min-height: 2.75rem; text-align: center; font-weight: 800; font-size: 1.05rem; }
+.sw-form .chips-wrap { margin: .4rem 0 0; }
+.sw-form .chips-wrap .chip { min-height: 2.4rem; }
+.sw-b .vacio { color: #6b6456; font-weight: 600; }

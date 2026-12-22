@@ -1,4 +1,4 @@
-import type { CircuitoDia, DailyLog, ExerciseItem } from '../store/types'
+import type { CircuitoDia, DailyLog, EjercicioLibre, ExerciseItem } from '../store/types'
 
 /** 0.55.0 · Plan de la entrenadora (dic 2026): circuito sándwich entre semana y circuito al aire libre el fin de semana.
  *  Lo que se hace en el circuito se pasa además a Fuerza y Aeróbico (exercise_sessions), para que los informes lo cuenten. */
@@ -82,14 +82,39 @@ export function semaforoEjercicio(c: CircuitoDia | undefined, log: DailyLog, pha
 }
 
 export const bicis = (c: CircuitoDia | undefined) => PASOS_SANDWICH.map((p, i) => (p.tipo === 'bici' ? c?.pasos?.[i] : undefined))
-export const minutosBici = (c: CircuitoDia | undefined) => bicis(c).reduce<number>((a, v) => a + (typeof v === 'number' ? v : 0), 0)
+/** Ejercicios al aire libre del día; los días de antes de la 0.60.0 salen de la lista fija que había. */
+export const libresDe = (c: CircuitoDia | undefined): EjercicioLibre[] => c?.libre ?? [
+  ...FUERZA_AIRE.filter((e) => c?.aire?.[e.key]).map((e) => ({ tipo: 'fuerza' as const, nombre: e.label })),
+  ...SALTOS_AIRE.filter((e) => c?.aire?.[e.key]).map((e) => ({ tipo: 'aerobico' as const, nombre: e.label })),
+]
+/** Solo cuentan los que tienen nombre. */
+export const libresHechos = (c: CircuitoDia | undefined) => libresDe(c).filter((e) => e.nombre.trim())
+export const esSalto = (nombre: string) => /salt|comba|burpee|jumping/i.test(nombre)
+export const textoLibre = (e: EjercicioLibre) => [
+  e.tipo === 'aerobico' && e.min ? `${e.min} min` : '',
+  e.tipo === 'fuerza' && e.series ? `${e.series} ${e.series === 1 ? 'serie' : 'series'}${e.reps ? ` de ${e.reps}` : ''}` : e.reps ? `${e.reps} rep.` : '',
+  e.tipo === 'fuerza' && e.kg ? `${String(e.kg).replace('.', ',')} kg` : '',
+].filter(Boolean).join(' · ')
+/** Pulso y descanso de cada bloque del circuito que toca (gimnasio o aire libre). */
+export function medidas(c: CircuitoDia | undefined): { pulso?: number; descanso?: number; pulso_desc?: number; rec?: number }[] {
+  if (!c) return []
+  if (c.tipo === 'aire') return libresHechos(c).map((e) => ({ ...e, rec: recuperaDe(e.pulso, e.descanso, e.pulso_desc) }))
+  return PASOS_SANDWICH.map((_, i) => ({ pulso: c.pulso?.[i], descanso: c.descanso?.[i], pulso_desc: c.pulso_desc?.[i], rec: c.recupera?.[i] }))
+}
+export const recuperas = (c: CircuitoDia | undefined) => medidas(c).map((m) => m.rec).filter((v): v is number => v != null)
+export const nombreAerobico = (c: CircuitoDia | undefined, i: number) => c?.nombres?.[i]?.trim() || 'Bici'
+
+export const minutosBici = (c: CircuitoDia | undefined) => c?.tipo === 'aire' ? libresHechos(c).reduce((a, e) => a + (e.tipo === 'aerobico' ? e.min ?? 0 : 0), 0) : bicis(c).reduce<number>((a, v) => a + (typeof v === 'number' ? v : 0), 0)
 export const pasosHechos = (c: CircuitoDia | undefined) => (c?.tipo === 'aire'
-  ? [...FUERZA_AIRE, ...SALTOS_AIRE].filter((e) => c.aire?.[e.key]).length
+  ? libresHechos(c).length
   : PASOS_SANDWICH.filter((_, i) => c?.pasos?.[i]).length)
 
 /** Ejercicios de fuerza del circuito, para la sesión de Fuerza del día. */
 export function ejerciciosDelCircuito(c: CircuitoDia): ExerciseItem[] {
-  if (c.tipo === 'aire') return [...FUERZA_AIRE, ...SALTOS_AIRE].filter((e) => c.aire?.[e.key]).map((e) => ({ name: e.label, circuito: true }))
+  if (c.tipo === 'aire') return libresHechos(c).filter((e) => e.tipo === 'fuerza').map((e) => ({
+    name: e.nombre.trim(), circuito: true,
+    ...(e.series || e.reps || e.kg ? { sets: e.series ?? 1, reps: e.reps ?? undefined, load: e.kg ? `${e.kg} kg` : '', series: Array.from({ length: Math.min(20, e.series ?? 1) }, () => ({ reps: e.reps ?? null, kg: e.kg ?? null, done: true })) } : {}),
+  }))
   const out: ExerciseItem[] = []
   PASOS_SANDWICH.forEach((p, i) => {
     const v = c.pasos?.[i]
@@ -100,6 +125,13 @@ export function ejerciciosDelCircuito(c: CircuitoDia): ExerciseItem[] {
   return out
 }
 
+/** Lo aeróbico del circuito: qué ha hecho, para la sesión de Aeróbico del día. */
+export function aerobicosDelCircuito(c: CircuitoDia): string {
+  const n = c.tipo === 'aire' ? libresHechos(c).filter((e) => e.tipo === 'aerobico').map((e) => e.nombre.trim())
+    : PASOS_SANDWICH.flatMap((p, i) => (p.tipo === 'bici' && typeof c.pasos?.[i] === 'number' ? [nombreAerobico(c, i) === 'Bici' ? 'Bicicleta' : nombreAerobico(c, i)] : []))
+  return [...new Set(n)].join(', ')
+}
+
 /** Lo que el ejercicio aporta al semáforo del día. */
 export function alertasEjercicio(log: DailyLog | undefined): { rojo: string[]; ambar: string[] } {
   const c = log?.extra?.circuito
@@ -107,7 +139,7 @@ export function alertasEjercicio(log: DailyLog | undefined): { rojo: string[]; a
   if (!c) return { rojo, ambar }
   for (const a of ANTES) if (c.antes?.[a.key]) { if (a.nivel === 3) rojo.push(`Antes del ejercicio: ${a.label.toLowerCase()}`); else if (a.nivel === 2) ambar.push(`Antes del ejercicio: ${a.label.toLowerCase()}`) }
   for (const d of DESPUES) if (d.alarma && c.despues?.[d.key]) rojo.push(`En el ejercicio: ${d.label.toLowerCase()}`)
-  if (Object.values(c.recupera ?? {}).some((v) => v === 3) || (c.pulso_fin2 ?? 0) >= PULSO_META) ambar.push('El pulso no bajó de 120 tras 2 min de descanso: comentarlo con el equipo')
+  if (recuperas(c).some((v) => v === 3) || (c.pulso_fin2 ?? 0) >= PULSO_META) ambar.push('El pulso no bajó de 120 tras 2 min de descanso: comentarlo con el equipo')
   return { rojo, ambar }
 }
 
@@ -116,16 +148,16 @@ export const finSesion = (c: CircuitoDia | undefined) => !c ? '' : [
   c.fatiga_fin != null ? `fatiga al terminar ${c.fatiga_fin}/10` : '',
   c.pulso_fin ? `pulso al terminar ${c.pulso_fin}${c.pulso_fin2 ? `, a los 2 min ${c.pulso_fin2}` : ''}` : '',
 ].filter(Boolean).join(' · ')
-export const pulsoMax = (c: CircuitoDia | undefined) => Math.max(0, ...Object.values(c?.pulso ?? {}), c?.pulso_fin ?? 0) || null
-export const descansoMedio = (c: CircuitoDia | undefined) => { const d = Object.values(c?.descanso ?? {}); return d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) : c?.descanso_aire ?? null }
+export const pulsoMax = (c: CircuitoDia | undefined) => Math.max(0, ...medidas(c).map((m) => m.pulso ?? 0), c?.pulso_fin ?? 0) || null
+export const descansoMedio = (c: CircuitoDia | undefined) => { const d = medidas(c).map((m) => m.descanso).filter((x): x is number => x != null); return d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) : c?.descanso_aire ?? null }
 
 /** Resumen en una línea para la agenda, el parte y la exportación. */
 export function resumenCircuito(c: CircuitoDia | undefined): string {
   if (!c) return ''
-  const n = pasosHechos(c), rec = Object.values(c.recupera ?? {}), max = pulsoMax(c), dm = descansoMedio(c)
+  const n = pasosHechos(c), rec = recuperas(c), max = pulsoMax(c), dm = descansoMedio(c)
   return [
-    c.tipo === 'aire' ? `Circuito al aire libre: ${n} ejercicios` : `Circuito sándwich: ${n} de ${PASOS_SANDWICH.length} bloques`,
-    c.tipo !== 'aire' && minutosBici(c) ? `${minutosBici(c)} min de bici` : '',
+    c.tipo === 'aire' ? `Circuito al aire libre: ${n} ${n === 1 ? 'ejercicio' : 'ejercicios'}` : `Circuito sándwich: ${n} de ${PASOS_SANDWICH.length} bloques`,
+    minutosBici(c) ? `${minutosBici(c)} min de aeróbico` : '',
     c.reposo ? `pulso en reposo ${c.reposo}` : '',
     max ? `pulso más alto ${max}` : '',
     rec.length ? `bajó de 120 en la meta ${rec.filter((v) => v <= 1).length} de ${rec.length} veces` : '',
