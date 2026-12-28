@@ -3867,14 +3867,17 @@ function pesoDelParte(date, data) {
 		}))
 	};
 }
+const AVISO_SIN_PESO = "👉 Pregunta a Estefanía por el peso: ese día no se apuntó";
 const signo = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${es(Math.abs(n), 2)}`;
 const diaMes = (d) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
 /** Peso en texto: [línea principal, línea de detalle, últimas pesadas]. Lo usan el aviso, Telegram y la pantalla. */
 function textoPeso(w) {
+	const aviso = w.delDia ? "" : AVISO_SIN_PESO;
 	if (w.kg == null) return {
 		principal: "PESO: sin ninguna pesada apuntada",
 		detalle: "",
-		ultimas: ""
+		ultimas: "",
+		aviso
 	};
 	return {
 		principal: `PESO: ${es(w.kg, 2)} kg`,
@@ -3884,6 +3887,7 @@ function textoPeso(w) {
 			w.bascula ?? "",
 			w.otraBascula && w.dif != null ? "básculas distintas: la diferencia no es fiable" : ""
 		].filter(Boolean).join(" · "),
+		aviso,
 		ultimas: w.ultimas.length > 1 ? w.ultimas.map((p) => `${es(p.kg, 2)} (${diaMes(p.d)})`).join(" → ") : ""
 	};
 }
@@ -4493,7 +4497,7 @@ function buildParte(date, data) {
 function avisoParte(p) {
 	const tp = textoPeso(p.peso);
 	const title = `${p.peso.kg != null ? `⚖️ ${es(p.peso.kg, 2)} kg${p.peso.delDia ? "" : ` (${diaMes(p.peso.fecha)})`} · ` : ""}Parte del ${fechaCorta(p.date)} 🌅`;
-	const lineaPeso = `⚖️ ${tp.principal}${tp.detalle ? `\n   ${tp.detalle}` : ""}`;
+	const lineaPeso = `⚖️ ${tp.principal}${tp.aviso ? `\n${tp.aviso}` : ""}${tp.detalle ? `\n   ${tp.detalle}` : ""}`;
 	if (p.sinDatos) return {
 		title,
 		body: `${lineaPeso}\nAyer no se registró nada en Huma.`
@@ -4531,7 +4535,11 @@ function avisoParte(p) {
 /** 0.56.0 · Parte completo en texto (para Telegram, que admite mensajes largos): todos los bloques, línea a línea. */
 function textoParte(p) {
 	const tp = textoPeso(p.peso);
-	const t = `⚖️ ${tp.principal}\n${[tp.detalle ? `${PUNTO[p.peso.color]} ${tp.detalle}` : "", tp.ultimas ? `Últimas pesadas: ${tp.ultimas}` : ""].filter(Boolean).join("\n")}\n━━━━━━━━━━━━\nHuma · Parte del ${fechaLarga(p.date)} 🌅`.replace(/\n\n/g, "\n");
+	const t = `⚖️ ${tp.principal}\n${[
+		tp.aviso,
+		tp.detalle ? `${PUNTO[p.peso.color]} ${tp.detalle}` : "",
+		tp.ultimas ? `Últimas pesadas: ${tp.ultimas}` : ""
+	].filter(Boolean).join("\n")}\n━━━━━━━━━━━━\nHuma · Parte del ${fechaLarga(p.date)} 🌅`.replace(/\n\n/g, "\n");
 	if (p.sinDatos) return `${t}\n\nAyer no se registró nada en Huma.`;
 	const l = (x) => `${PUNTO[x.color]} ${x.texto}${x.detalle ? ` · ${x.detalle}` : ""}`;
 	const bloque = (titulo, xs) => xs.length ? `\n${titulo}\n${xs.map(l).join("\n")}` : "";

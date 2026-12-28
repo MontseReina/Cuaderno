@@ -763,6 +763,7 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .parte-peso-kg { font-size: 3.6rem; line-height: 1; font-weight: 800; }
 .parte-peso-kg span { font-size: 1.3rem; font-weight: 600; }
 .parte-peso-aviso { font-weight: 700; }
+.parte-peso-pregunta { font-weight: 800; font-size: 1.1rem; background: #fff; border: 2px solid #d99a2b; border-radius: 8px; padding: .4rem .6rem; justify-self: center; }
 .parte-cuadros { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin-top: .4rem; }
 .parte-cuadro { border-radius: 8px; padding: .4rem .5rem; text-align: center; border: 1px solid var(--line); }
 .parte-cuadro.parte-verde { background: #e3eef0; border-color: #3F6E78; }
