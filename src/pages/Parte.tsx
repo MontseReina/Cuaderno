@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useRows } from '../store'
 import { addDays, todayStr } from '../domain/dates'
 import { menuActivo } from '../domain/menu'
-import { buildParte, fechaLarga, PUNTO, type DatosParte, type Linea, type RescateFila } from '../domain/parte'
+import { buildParte, fechaCorta, fechaLarga, PUNTO, textoPeso, type DatosParte, type Linea, type RescateFila } from '../domain/parte'
 import { DIA_MAX, DIA_MIN, META_PRINCIPAL } from '../domain/proteina'
 
 /** 0.50.0 · Parte del día (llega a las 9:00 del día siguiente). Pedido de Montserrate, 19/11/2026. */
@@ -39,6 +39,7 @@ export default function Parte() {
   }
   const p = useMemo(() => buildParte(date, data), [date, data.logs, data.cycles, data.products, data.intakes, data.weights, data.menu, data.patient]) // eslint-disable-line react-hooks/exhaustive-deps
   const ir = (d: string) => nav(`/parte/${d}`)
+  const tp = textoPeso(p.peso)
   const signosRojos = p.signos.filter((s) => s.color === 'rojo')
 
   return (
@@ -54,6 +55,16 @@ export default function Parte() {
           <div className="muted small">{p.fase}{p.lugar ? ` · ${p.lugar}` : ''}</div>
         </div>
         <button className="btn secondary sm noprint" disabled={date >= ayer} onClick={() => ir(addDays(date, 1))} aria-label="Día siguiente">›</button>
+      </div>
+
+      {/* 0.61.0 · El peso, lo primero y en grande (pedido de Montserrate, 28/12/2026). Sale aunque el día esté sin registrar. */}
+      <div className={'card parte-peso parte-' + p.peso.color}>
+        <div className="parte-peso-tit">⚖️ Peso</div>
+        <div className="parte-peso-kg">{p.peso.kg != null ? <>{String(p.peso.kg.toFixed(2)).replace('.', ',').replace(/,?0+$/, '')}<span> kg</span></> : '—'}</div>
+        {p.peso.kg == null && <div className="small">Sin ninguna pesada apuntada</div>}
+        {p.peso.kg != null && !p.peso.delDia && <div className="parte-peso-aviso">Ese día no se pesó · última pesada: {fechaCorta(p.peso.fecha!)} (hace {p.peso.dias} {p.peso.dias === 1 ? 'día' : 'días'})</div>}
+        {tp.detalle && <div className="small">{tp.detalle.split(' · ').filter((x) => !x.startsWith('ese día no se pesó') && !x.startsWith('última pesada')).join(' · ')}</div>}
+        {tp.ultimas && <div className="muted small">Últimas pesadas: {tp.ultimas}</div>}
       </div>
 
       {p.sinDatos ? (
@@ -148,11 +159,13 @@ export default function Parte() {
             <p className="muted small">Según el plan de la entrenadora. Las reglas del semáforo y del pulso están pendientes de validar con oncología.</p>
           </div>
 
-          <div className="card">
-            <h3>➕ Otros</h3>
-            <Lineas xs={p.otros} />
-            {p.notas && <p className="small"><strong>Notas del día:</strong> {p.notas}</p>}
-          </div>
+          {(p.otros.length > 0 || p.notas) && (
+            <div className="card">
+              <h3>➕ Otros</h3>
+              <Lineas xs={p.otros} />
+              {p.notas && <p className="small"><strong>Notas del día:</strong> {p.notas}</p>}
+            </div>
+          )}
         </>
       )}
     </div>

@@ -3817,6 +3817,76 @@ const fechaCorta = (d) => {
 	return `${DOW[x.getDay()]} ${x.getDate()}`;
 };
 const vigente = (p, d) => !p.deleted_at && (!p.start_date || p.start_date <= d) && (!p.end_date || p.end_date > d);
+const BASCULA = {
+	inbody: "báscula InBody",
+	hospital: "báscula del hospital"
+};
+/** 0.61.0 · Peso del parte. Colores (los que ya había): naranja si baja un 2 % o más desde la pesada anterior, o si
+*  lleva DIAS_SIN_PESO días o más sin pesarse; gris si ese día no se pesó. Sin umbrales nuevos. */
+function pesoDelParte(date, data) {
+	const pesos = [...data.weights.filter((w) => !w.deleted_at).map((w) => ({
+		d: w.at.slice(0, 10),
+		kg: w.kg,
+		src: w.source
+	})), ...data.logs.filter((l) => l.weight != null).map((l) => ({
+		d: l.date,
+		kg: l.weight,
+		src: "casa"
+	}))].filter((p) => p.d <= date).sort((a, b) => a.d.localeCompare(b.d));
+	const porDia = [...new Map(pesos.map((p) => [p.d, p])).values()];
+	const ult = porDia[porDia.length - 1];
+	if (!ult) return {
+		color: "naranja",
+		kg: null,
+		fecha: null,
+		delDia: false,
+		dias: null,
+		dif: null,
+		antFecha: null,
+		bascula: null,
+		otraBascula: false,
+		ultimas: []
+	};
+	const ant = porDia[porDia.length - 2];
+	const delDia = ult.d === date;
+	const dias = Math.round(((/* @__PURE__ */ new Date(date + "T12:00")).getTime() - (/* @__PURE__ */ new Date(ult.d + "T12:00")).getTime()) / 864e5);
+	const dif = ant ? Math.round((ult.kg - ant.kg) * 100) / 100 : null;
+	return {
+		color: ant && dif != null && dif / ant.kg * 100 <= -2 || dias >= 3 ? "naranja" : delDia ? "verde" : "gris",
+		kg: ult.kg,
+		fecha: ult.d,
+		delDia,
+		dias,
+		dif,
+		antFecha: ant?.d ?? null,
+		bascula: BASCULA[ult.src] ?? null,
+		otraBascula: !!ant && ant.src !== ult.src,
+		ultimas: porDia.slice(-5).map((p) => ({
+			d: p.d,
+			kg: p.kg
+		}))
+	};
+}
+const signo = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${es(Math.abs(n), 2)}`;
+const diaMes = (d) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
+/** Peso en texto: [línea principal, línea de detalle, últimas pesadas]. Lo usan el aviso, Telegram y la pantalla. */
+function textoPeso(w) {
+	if (w.kg == null) return {
+		principal: "PESO: sin ninguna pesada apuntada",
+		detalle: "",
+		ultimas: ""
+	};
+	return {
+		principal: `PESO: ${es(w.kg, 2)} kg`,
+		detalle: [
+			w.delDia ? "" : `ese día no se pesó · última pesada: ${fechaCorta(w.fecha)} (hace ${w.dias} ${w.dias === 1 ? "día" : "días"})`,
+			w.dif != null ? `${signo(w.dif)} kg desde el ${fechaCorta(w.antFecha)}` : "",
+			w.bascula ?? "",
+			w.otraBascula && w.dif != null ? "básculas distintas: la diferencia no es fiable" : ""
+		].filter(Boolean).join(" · "),
+		ultimas: w.ultimas.length > 1 ? w.ultimas.map((p) => `${es(p.kg, 2)} (${diaMes(p.d)})`).join(" → ") : ""
+	};
+}
 function buildParte(date, data) {
 	const byDate = new Map(data.logs.map((l) => [l.date, l]));
 	const log = byDate.get(date);
@@ -3829,6 +3899,7 @@ function buildParte(date, data) {
 		lugar: loc ? `${loc.emoji} ${loc.short}` : "",
 		sinDatos: !log,
 		sinRellenar: [],
+		peso: pesoDelParte(date, data),
 		signos: [],
 		boca: [],
 		constantes: [],
@@ -4261,23 +4332,6 @@ function buildParte(date, data) {
 		color: "naranja",
 		texto: "Sin luz del día apuntada"
 	});
-	const pesos = [...data.weights.filter((w) => !w.deleted_at).map((w) => ({
-		d: w.at.slice(0, 10),
-		kg: w.kg
-	})), ...data.logs.filter((l) => l.weight != null).map((l) => ({
-		d: l.date,
-		kg: l.weight
-	}))].sort((a, b) => a.d.localeCompare(b.d));
-	const hoyP = pesos.filter((p) => p.d === date).pop();
-	if (hoyP) {
-		const ant = pesos.filter((p) => p.d < date).pop();
-		const dif = ant ? hoyP.kg - ant.kg : null;
-		const pctDif = ant && dif != null ? dif / ant.kg * 100 : null;
-		out.otros.push({
-			color: pctDif != null && pctDif <= -2 ? "naranja" : "verde",
-			texto: `Peso ${es(hoyP.kg, 2)} kg${dif != null ? ` (${dif >= 0 ? "+" : ""}${es(dif, 2)} kg desde el ${fechaCorta(ant.d)})` : ""}`
-		});
-	}
 	const ej = alertasEjercicio(log);
 	for (const t of ej.rojo) out.signos.push({
 		color: "rojo",
@@ -4417,7 +4471,11 @@ function buildParte(date, data) {
 		...out.hidratacion ? [out.hidratacion] : [],
 		...out.descanso,
 		...out.ejercicio,
-		...out.otros
+		...out.otros,
+		{
+			color: out.peso.color,
+			texto: ""
+		}
 	];
 	if (out.proteina) todas.push({
 		color: out.proteina.color,
@@ -4433,12 +4491,14 @@ function buildParte(date, data) {
 /** Título y texto del aviso de las 9:00 (corto: el detalle está en la app).
 *  0.56.0: salen TODOS los signos y síntomas marcados (también los leves), no solo los tres primeros naranja o rojo. */
 function avisoParte(p) {
-	const title = `Huma · Parte del ${fechaCorta(p.date)} 🌅`;
+	const tp = textoPeso(p.peso);
+	const title = `${p.peso.kg != null ? `⚖️ ${es(p.peso.kg, 2)} kg${p.peso.delDia ? "" : ` (${diaMes(p.peso.fecha)})`} · ` : ""}Parte del ${fechaCorta(p.date)} 🌅`;
+	const lineaPeso = `⚖️ ${tp.principal}${tp.detalle ? `\n   ${tp.detalle}` : ""}`;
 	if (p.sinDatos) return {
 		title,
-		body: "Ayer no se registró nada en Huma."
+		body: `${lineaPeso}\nAyer no se registró nada en Huma.`
 	};
-	const lineas = [];
+	const lineas = [lineaPeso];
 	const BOCA_CUIDADO = /^Boca revisada|^Revisión de boca|^Boca no revisada/;
 	const presentes = porGravedad([
 		...p.constantes,
@@ -4470,7 +4530,8 @@ function avisoParte(p) {
 }
 /** 0.56.0 · Parte completo en texto (para Telegram, que admite mensajes largos): todos los bloques, línea a línea. */
 function textoParte(p) {
-	const t = `Huma · Parte del ${fechaLarga(p.date)} 🌅`;
+	const tp = textoPeso(p.peso);
+	const t = `⚖️ ${tp.principal}\n${[tp.detalle ? `${PUNTO[p.peso.color]} ${tp.detalle}` : "", tp.ultimas ? `Últimas pesadas: ${tp.ultimas}` : ""].filter(Boolean).join("\n")}\n━━━━━━━━━━━━\nHuma · Parte del ${fechaLarga(p.date)} 🌅`.replace(/\n\n/g, "\n");
 	if (p.sinDatos) return `${t}\n\nAyer no se registró nada en Huma.`;
 	const l = (x) => `${PUNTO[x.color]} ${x.texto}${x.detalle ? ` · ${x.detalle}` : ""}`;
 	const bloque = (titulo, xs) => xs.length ? `\n${titulo}\n${xs.map(l).join("\n")}` : "";

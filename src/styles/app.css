@@ -753,6 +753,16 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .parte-lineas li { padding: .25rem 0; border-bottom: 1px solid var(--line); }
 .parte-lineas li:last-child { border-bottom: 0; }
 .parte-resumen { display: grid; gap: .3rem; }
+/* 0.61.0 · Peso: lo primero del parte y en grande. */
+.parte-peso { text-align: center; border: 2px solid var(--line); display: grid; gap: .2rem; }
+.parte-peso.parte-verde { background: #e3eef0; border-color: #3F6E78; }
+.parte-peso.parte-naranja { background: #fbeccc; border-color: #d99a2b; }
+.parte-peso.parte-rojo { background: #f7dcd8; border-color: #b8433a; }
+.parte-peso.parte-gris { background: #f2efe8; }
+.parte-peso-tit { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .85rem; }
+.parte-peso-kg { font-size: 3.6rem; line-height: 1; font-weight: 800; }
+.parte-peso-kg span { font-size: 1.3rem; font-weight: 600; }
+.parte-peso-aviso { font-weight: 700; }
 .parte-cuadros { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin-top: .4rem; }
 .parte-cuadro { border-radius: 8px; padding: .4rem .5rem; text-align: center; border: 1px solid var(--line); }
 .parte-cuadro.parte-verde { background: #e3eef0; border-color: #3F6E78; }
