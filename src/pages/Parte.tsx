@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useRows } from '../store'
 import { addDays, todayStr } from '../domain/dates'
 import { menuActivo } from '../domain/menu'
-import { buildParte, fechaCorta, fechaLarga, PUNTO, textoPeso, type DatosParte, type Linea, type RescateFila } from '../domain/parte'
+import { buildParte, fechaLarga, PUNTO, textoPeso, type DatosParte, type Linea, type RescateFila } from '../domain/parte'
 import { DIA_MAX, DIA_MIN, META_PRINCIPAL } from '../domain/proteina'
 
 /** 0.50.0 · Parte del día (llega a las 9:00 del día siguiente). Pedido de Montserrate, 19/11/2026. */
@@ -62,7 +62,7 @@ export default function Parte() {
         <div className="parte-peso-tit">⚖️ Peso</div>
         <div className="parte-peso-kg">{p.peso.kg != null ? <>{String(p.peso.kg.toFixed(2)).replace('.', ',').replace(/,?0+$/, '')}<span> kg</span></> : '—'}</div>
         {p.peso.kg == null && <div className="small">Sin ninguna pesada apuntada</div>}
-        {p.peso.kg != null && !p.peso.delDia && <div className="parte-peso-aviso">Ese día no se pesó · última pesada: {fechaCorta(p.peso.fecha!)} (hace {p.peso.dias} {p.peso.dias === 1 ? 'día' : 'días'})</div>}
+        {p.peso.kg != null && !p.peso.delDia && <div className="parte-peso-aviso">Ese día no se pesó · última pesada: {fechaLarga(p.peso.fecha!)} (hace {p.peso.dias} {p.peso.dias === 1 ? 'día' : 'días'})</div>}
         {tp.detalle && <div className="small">{tp.detalle.split(' · ').filter((x) => !x.startsWith('ese día no se pesó') && !x.startsWith('última pesada')).join(' · ')}</div>}
         {tp.ultimas && <div className="muted small">Últimas pesadas: {tp.ultimas}</div>}
       </div>

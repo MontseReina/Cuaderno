@@ -3879,8 +3879,8 @@ function textoPeso(w) {
 	return {
 		principal: `PESO: ${es(w.kg, 2)} kg`,
 		detalle: [
-			w.delDia ? "" : `ese día no se pesó · última pesada: ${fechaCorta(w.fecha)} (hace ${w.dias} ${w.dias === 1 ? "día" : "días"})`,
-			w.dif != null ? `${signo(w.dif)} kg desde el ${fechaCorta(w.antFecha)}` : "",
+			w.delDia ? "" : `ese día no se pesó · última pesada: ${fechaCorta(w.fecha)} ${diaMes(w.fecha)} (hace ${w.dias} ${w.dias === 1 ? "día" : "días"})`,
+			w.dif != null ? `${signo(w.dif)} kg desde el ${diaMes(w.antFecha)}` : "",
 			w.bascula ?? "",
 			w.otraBascula && w.dif != null ? "básculas distintas: la diferencia no es fiable" : ""
 		].filter(Boolean).join(" · "),
