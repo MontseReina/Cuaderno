@@ -906,3 +906,30 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .peso-hoy-form { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
 .peso-hoy-form input { width: 6.5rem; font-size: 1.3rem; font-weight: 700; text-align: center; }
 .peso-hoy-basculas { display: flex; gap: .25rem; }
+
+/* 0.62.1 · Peso en «Hoy», más visual: recuadros de color, barra con zonas y pesadas en fichas */
+.peso-hoy-cuadros { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: .45rem; margin-top: .2rem; }
+.peso-hoy-cuadro { border-radius: 10px; padding: .5rem .3rem; text-align: center; display: grid; gap: .05rem; border: 2px solid var(--line); background: #fff; }
+.peso-hoy-cuadro.parte-verde { border-color: #3F6E78; background: #f1f7f8; }
+.peso-hoy-cuadro.parte-naranja { border-color: #d99a2b; background: #fff6e0; }
+.peso-hoy-cuadro.parte-rojo { border-color: #b8433a; background: #fbe9e6; }
+.peso-hoy-cuadro.parte-gris { background: #f2efe8; }
+.peso-hoy-ico { font-size: 1.3rem; line-height: 1.1; }
+.peso-hoy-cuadro strong { font-size: 1.25rem; line-height: 1.15; }
+.peso-hoy-pct { font-weight: 700; font-size: .9rem; }
+.peso-hoy-cuadro small { font-size: .72rem; opacity: .8; }
+.peso-hoy-regla { position: relative; height: 22px; margin-top: .45rem; }
+.peso-hoy-zonas { position: absolute; left: 0; right: 0; top: 5px; height: 12px; border-radius: 6px; overflow: hidden; display: flex; }
+.peso-hoy-zonas i { display: block; height: 100%; }
+.peso-hoy-zonas .z-verde { background: #3F6E78; }
+.peso-hoy-zonas .z-naranja { background: #d99a2b; flex: 1; }
+.peso-hoy-zonas .z-rojo { background: #b8433a; width: 4%; }
+.peso-hoy-punto { position: absolute; top: 0; width: 22px; height: 22px; margin-left: -4px; border-radius: 50%; background: #fff; border: 4px solid #181818; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.peso-hoy-fichas { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: .3rem; margin-top: .3rem; }
+.peso-hoy-ficha { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .25rem .1rem; text-align: center; display: grid; line-height: 1.2; }
+.peso-hoy-ficha small { font-size: .7rem; opacity: .75; }
+.peso-hoy-ficha strong { font-size: .95rem; }
+.peso-hoy-ficha span { font-size: .7rem; min-height: .85rem; }
+.peso-hoy-ficha .baja { color: #b8433a; }
+.peso-hoy-ficha .sube { color: #3F6E78; }
+.peso-hoy-ficha.ultima { border: 2px solid #181818; }

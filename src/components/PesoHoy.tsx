@@ -48,26 +48,53 @@ export default function PesoHoy({ today, enHospital }: { today: string; enHospit
       </div>
       <div className="peso-hoy-kg">{w.kg != null ? <>{es(w.kg)}<span> kg</span></> : '—'}</div>
 
+      {/* 0.62.1 · Más visual (pedido de Montserrate, 29/12/2026): tres recuadros de color, barra con zonas y pesadas en fichas. */}
       {r && (
         <>
-          <div className="peso-hoy-dif">
-            {r.difKg < 0 ? <>Ha perdido <strong>{es(-r.difKg)} kg ({es(-r.pct, 1)} %)</strong></> : r.difKg > 0 ? <>Ha ganado <strong>{es(r.difKg)} kg ({es(r.pct, 1)} %)</strong></> : <>Se mantiene</>}
-            {' '}frente a {es(PESO_REF.kg)} kg
+          <div className="peso-hoy-cuadros">
+            <div className={'peso-hoy-cuadro parte-' + r.color}>
+              <span className="peso-hoy-ico" aria-hidden="true">{r.difKg < 0 ? '📉' : r.difKg > 0 ? '📈' : '⚖️'}</span>
+              <strong>{r.difKg === 0 ? 'Igual' : `${signo(r.difKg)} kg`}</strong>
+              <span className="peso-hoy-pct">{r.difKg === 0 ? '0 %' : `${signo(r.pct, 1)} %`}</span>
+              <small>desde {es(PESO_REF.kg)} kg</small>
+            </div>
+            <div className={'peso-hoy-cuadro parte-' + r.color}>
+              <span className="peso-hoy-ico" aria-hidden="true">{r.margenKg > 0 ? '🛟' : '🚨'}</span>
+              <strong>{r.margenKg > 0 ? `${es(r.margenKg)} kg` : 'Límite'}</strong>
+              <span className="peso-hoy-pct">{r.margenKg > 0 ? 'de margen' : 'alcanzado'}</span>
+              <small>{r.margenKg > 0 ? `hasta ${es(r.limiteKg)} kg` : 'avisar hoy al equipo'}</small>
+            </div>
+            {w.dif != null && (
+              <div className={'peso-hoy-cuadro parte-' + (w.otraBascula ? 'gris' : w.dif < 0 ? 'naranja' : 'verde')}>
+                <span className="peso-hoy-ico" aria-hidden="true">{w.dif < 0 ? '🔻' : w.dif > 0 ? '🔺' : '➖'}</span>
+                <strong>{w.dif === 0 ? 'Igual' : `${signo(w.dif)} kg`}</strong>
+                <span className="peso-hoy-pct">desde el {diaMes(w.antFecha!)}</span>
+                <small>{w.otraBascula ? 'otra báscula: poco fiable' : 'pesada anterior'}</small>
+              </div>
+            )}
           </div>
-          <div className="peso-hoy-barra" role="img" aria-label={`Gastado el ${r.gastadoPct} % del margen hasta el límite del ${PESO_PERDIDA_MAX_PCT} %`}>
-            <div className={'peso-hoy-barra-in parte-' + r.color} style={{ width: `${r.gastadoPct}%` }} />
-            <i style={{ left: `${(PESO_AVISO_PCT / PESO_PERDIDA_MAX_PCT) * 100}%` }} />
+          <div className="peso-hoy-regla" role="img" aria-label={`Gastado el ${r.gastadoPct} % del margen hasta el límite del ${PESO_PERDIDA_MAX_PCT} %`}>
+            <div className="peso-hoy-zonas"><i className="z-verde" style={{ width: `${(PESO_AVISO_PCT / PESO_PERDIDA_MAX_PCT) * 100}%` }} /><i className="z-naranja" /><i className="z-rojo" /></div>
+            <b className={'peso-hoy-punto parte-' + r.color} style={{ left: `${Math.min(r.gastadoPct, 97)}%` }} />
           </div>
-          <div className="peso-hoy-escala small"><span>{es(r.refKg)} kg</span><span>−{PESO_AVISO_PCT} %</span><span>límite −{PESO_PERDIDA_MAX_PCT} % · {es(r.limiteKg)} kg</span></div>
-          <div className="peso-hoy-margen">
-            {r.margenKg > 0
-              ? <>Quedan <strong>{es(r.margenKg)} kg</strong> hasta el límite del {PESO_PERDIDA_MAX_PCT} %</>
-              : <strong>Límite del {PESO_PERDIDA_MAX_PCT} % alcanzado: avisar hoy al equipo</strong>}
-          </div>
+          <div className="peso-hoy-escala small"><span>🟢 {es(r.refKg)} kg</span><span>🟠 −{PESO_AVISO_PCT} %</span><span>🔴 límite −{PESO_PERDIDA_MAX_PCT} % · <strong>{es(r.limiteKg)} kg</strong></span></div>
         </>
       )}
-      {w.dif != null && <div className="small">Desde la pesada anterior ({diaMes(w.antFecha!)}): <strong>{signo(w.dif)} kg</strong>{w.otraBascula ? ' · básculas distintas: la diferencia no es fiable' : ''}</div>}
-      {w.ultimas.length > 1 && <div className="muted small">Últimas pesadas: {w.ultimas.map((p) => `${es(p.kg)} (${diaMes(p.d)})`).join(' → ')}</div>}
+      {w.ultimas.length > 1 && (
+        <div className="peso-hoy-fichas" aria-label="Últimas pesadas">
+          {w.ultimas.map((p, i) => {
+            const ant = i > 0 ? w.ultimas[i - 1].kg : null
+            const d = ant == null ? 0 : p.kg - ant
+            return (
+              <div key={p.d} className={'peso-hoy-ficha' + (i === w.ultimas.length - 1 ? ' ultima' : '')}>
+                <small>{diaMes(p.d)}</small>
+                <strong>{es(p.kg)}</strong>
+                <span className={d < 0 ? 'baja' : d > 0 ? 'sube' : ''}>{ant == null ? ' ' : d < 0 ? '▼' : d > 0 ? '▲' : '='}</span>
+              </div>
+            )
+          })}
+        </div>
+      )}
 
       {!w.delDia ? (
         <div className="peso-hoy-falta">
