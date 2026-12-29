@@ -882,3 +882,27 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .sw-form .chips-wrap { margin: .4rem 0 0; }
 .sw-form .chips-wrap .chip { min-height: 2.4rem; }
 .sw-b .vacio { color: #6b6456; font-weight: 600; }
+
+/* 0.62.0 · Peso en «Hoy»: referencia 23,8 kg y límite del 5 % */
+.parte-peso-ref { font-weight: 700; }
+.peso-hoy { margin-top: .7rem; border: 2px solid var(--line); display: grid; gap: .3rem; }
+.peso-hoy.parte-verde { background: #e3eef0; border-color: #3F6E78; }
+.peso-hoy.parte-naranja { background: #fbeccc; border-color: #d99a2b; }
+.peso-hoy.parte-rojo { background: #f7dcd8; border-color: #b8433a; }
+.peso-hoy-cab { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
+.peso-hoy-kg { font-size: 3.2rem; line-height: 1; font-weight: 800; }
+.peso-hoy-kg span { font-size: 1.2rem; font-weight: 600; }
+.peso-hoy-dif { font-size: 1.05rem; }
+.peso-hoy-barra { position: relative; height: 14px; border-radius: 7px; background: #fff; border: 1px solid var(--line); overflow: hidden; }
+.peso-hoy-barra-in { height: 100%; }
+.peso-hoy-barra-in.parte-verde { background: #3F6E78; }
+.peso-hoy-barra-in.parte-naranja { background: #d99a2b; }
+.peso-hoy-barra-in.parte-rojo { background: #b8433a; }
+.peso-hoy-barra i { position: absolute; top: 0; bottom: 0; width: 2px; background: #181818; opacity: .45; }
+.peso-hoy-escala { position: relative; display: flex; justify-content: space-between; gap: .4rem; }
+.peso-hoy-escala span:nth-child(2) { position: absolute; left: 40%; transform: translateX(-50%); }
+.peso-hoy-margen { font-size: 1.05rem; }
+.peso-hoy-falta { background: #fff; border: 2px solid #d99a2b; border-radius: 8px; padding: .5rem .6rem; display: grid; gap: .45rem; }
+.peso-hoy-form { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.peso-hoy-form input { width: 6.5rem; font-size: 1.3rem; font-weight: 700; text-align: center; }
+.peso-hoy-basculas { display: flex; gap: .25rem; }

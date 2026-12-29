@@ -40,7 +40,8 @@ export const TOMAS_A_LA_HORA: Record<WeekMode, Record<Momento, number>> = {
 export const TEMPS_A_LA_HORA: Partial<Record<Momento, number>> = { '12': 1, '19': 2 }
 export const TEMPS_DIA = 2
 /** Días sin pesar a partir de los que se avisa (a las 12). */
-export const DIAS_SIN_PESO = 3
+/** 0.62.0 · El peso es diario (Montserrate, 29/12/2026; antes se avisaba a los 3 días sin pesar). */
+export const DIAS_SIN_PESO = 1
 /** Días sin deposición a partir de los que se avisa (a las 19). */
 export const DIAS_SIN_DEPOSICION = 2
 /** Cena terminada como tarde a las 19:30 y a la cama 2 h después de terminarla (Montserrate, 18/10/2026: dormir bien
@@ -260,7 +261,7 @@ export function controlesDelMomento(m: Momento, d: DatosDia): Control[] {
     const ok = dias != null && dias < DIAS_SIN_PESO
     out.push({
       area: 'peso', valor: dias, meta: DIAS_SIN_PESO, ok,
-      linea: ok ? undefined : dias == null ? '⚖️ Hoy toca pesarle.' : `⚖️ Hoy toca pesarle: el último peso fue hace ${dias} días.`,
+      linea: ok ? undefined : dias == null ? '⚖️ Hoy toca pesarle.' : `⚖️ Hoy toca pesarle y apuntarlo: el último peso fue ${dias === 1 ? 'ayer' : `hace ${dias} días`}.`,
     })
   }
 

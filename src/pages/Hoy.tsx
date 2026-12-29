@@ -9,10 +9,12 @@ import { diaTratamiento } from '../domain/diaTratamiento'
 import { useSaludHoy } from '../components/Salud'
 import Calendario from './Calendario'
 import { Marca, useResumenDia } from '../components/Apartados'
+import PesoHoy from '../components/PesoHoy'
 import type { EstadoApartado } from '../domain/apartados'
 
 /** Pantalla de entrada. Primero la salud y después una sola lista con lo que queda por rellenar,
  *  apartado por apartado (0.30.0: sin franjas de mañana, tarde y noche). Lo completo baja a «Hecho».
+ *  0.62.0: arriba del todo, el peso frente a la referencia y el límite del 5 %.
  *  0.40.0: sin la tira de apartados arriba (repetía esta lista) y con el calendario arriba del todo (0.40.2), antes de la salud y de lo que queda por rellenar. */
 export default function Hoy() {
   const { today, patient, todayLog, traffic, ctx } = useSaludHoy()
@@ -60,6 +62,9 @@ export default function Hoy() {
       </div>
       {pp && <div className="muted small">{pp.plan ? `Esta semana del protocolo toca ${pp.plan}` : 'Semana de descanso del protocolo'}</div>}
       {lugar && <div className="small" style={{ marginTop: '.2rem' }}>{lugar.emoji} {lugar.short}</div>}
+
+      {/* 0.62.0 · El peso, lo primero (pedido de Montserrate, 29/12/2026): va por encima del calendario. */}
+      <PesoHoy today={today} enHospital={!!todayLog?.location && todayLog.location !== 'casa'} />
 
       <div className="hoy-calendario"><Calendario embebido /></div>
 

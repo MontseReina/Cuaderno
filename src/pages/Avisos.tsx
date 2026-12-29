@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { backend, currentPatientId, faltaTabla, isDemo, save, remove, useRows } from '../store'
 import { SupabaseBackend } from '../store/supabase'
-import { AGUA_DIA_ML, BATIDO_ML, DIAS_SIN_DEPOSICION, DIAS_SIN_PESO, ml, type PerfilAvisos } from '../domain/avisos'
+import { AGUA_DIA_ML, BATIDO_ML, DIAS_SIN_DEPOSICION, ml, type PerfilAvisos } from '../domain/avisos'
 import { fmtDateTime } from '../domain/dates'
 
 /** Clave pública VAPID de Huma (la privada vive solo en los secretos de la función del servidor). */
@@ -171,7 +171,7 @@ export default function Avisos() {
           <tbody>
             <tr><td><strong>9:00</strong></td><td>Parte del día anterior (ya cerrado): signos en naranja y rojo, medicación de rescate, ayuno, proteína, ingestas, líquidos, descanso y lo que quedó sin rellenar. Lo reciben todos, también los móviles con «Solo el parte». Al tocarlo se abre en Huma</td></tr>
             <tr><td><strong>9:00 a 20:00</strong></td><td>Cada hora en punto: ejercicios de la mano de Unai (primero movilizar los dedos, luego la bola). No llega si esa ronda ya está marcada en Ejercicio. También en el hospital</td></tr>
-            <tr><td><strong>12:00</strong></td><td>Agua (unos 500 ml), tomas, temperatura de la mañana y peso si lleva {DIAS_SIN_PESO} días sin pesarle</td></tr>
+            <tr><td><strong>12:00</strong></td><td>Agua (unos 500 ml), tomas, temperatura de la mañana y el peso si ese día aún no está apuntado (se pesa a diario)</td></tr>
             <tr><td><strong>16:00</strong></td><td>Agua (unos 900 ml) y tomas</td></tr>
             <tr><td><strong>19:00</strong></td><td>Agua (unos 1.250 ml), tomas, temperatura de la tarde, la cena si aún no está (como tarde a las 19:30) y deposiciones si lleva {DIAS_SIN_DEPOSICION} días sin ninguna</td></tr>
             <tr><td><strong>21:00</strong></td><td>Lo que queda por rellenar. A las 00:00 el día se cierra</td></tr>

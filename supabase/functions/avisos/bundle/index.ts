@@ -3027,13 +3027,13 @@ function controlesDelMomento(m, d) {
 	}
 	if (m === "12") {
 		const dias = diasDesdePeso(d.date, d.logs, d.weights);
-		const ok = dias != null && dias < 3;
+		const ok = dias != null && dias < 1;
 		out.push({
 			area: "peso",
 			valor: dias,
-			meta: 3,
+			meta: 1,
 			ok,
-			linea: ok ? void 0 : dias == null ? "⚖️ Hoy toca pesarle." : `⚖️ Hoy toca pesarle: el último peso fue hace ${dias} días.`
+			linea: ok ? void 0 : dias == null ? "⚖️ Hoy toca pesarle." : `⚖️ Hoy toca pesarle y apuntarlo: el último peso fue ${dias === 1 ? "ayer" : `hace ${dias} días`}.`
 		});
 	}
 	if (m === "19") {
@@ -3380,7 +3380,7 @@ const SLOT = {
 	tarde: "tarde",
 	noche: "noche"
 };
-const es$1 = (x) => String(x).replace(".", ",");
+const es$2 = (x) => String(x).replace(".", ",");
 function buildSignos(days, logs, patient) {
 	const byDate = new Map(logs.map((l) => [l.date, l]));
 	const logOf = (d) => byDate.get(d);
@@ -3416,9 +3416,9 @@ function buildSignos(days, logs, patient) {
 		const feb = temps.filter((x) => x.t >= RANGOS_SIGNOS.febricula && x.t < RANGOS_SIGNOS.fiebre);
 		if (fiebre.length) {
 			const x = fiebre.sort((a, b) => b.t - a.t)[0];
-			add("rojo", d, `Fiebre ${es$1(x.t)} °C`, SLOT[x.s], l?.extra?.fever_cause ? `foco marcado: ${l.extra.fever_cause.replace("_", " ")}` : void 0);
-		} else if (feb.length >= 2) add("rojo", d, `37,5 °C o más repetida (${feb.map((x) => es$1(x.t)).join(" y ")} °C)`);
-		else if (feb.length === 1) add("ambar", d, `Febrícula ${es$1(feb[0].t)} °C`, SLOT[feb[0].s]);
+			add("rojo", d, `Fiebre ${es$2(x.t)} °C`, SLOT[x.s], l?.extra?.fever_cause ? `foco marcado: ${l.extra.fever_cause.replace("_", " ")}` : void 0);
+		} else if (feb.length >= 2) add("rojo", d, `37,5 °C o más repetida (${feb.map((x) => es$2(x.t)).join(" y ")} °C)`);
+		else if (feb.length === 1) add("ambar", d, `Febrícula ${es$2(feb[0].t)} °C`, SLOT[feb[0].s]);
 		let ta = null, pulso = null, sat = null;
 		for (const [s, v] of vit) {
 			if (v.sys != null) {
@@ -3548,6 +3548,43 @@ function buildSignos(days, logs, patient) {
 			dias: sinDolor
 		}] : []]
 	};
+}
+//#endregion
+//#region src/domain/pesoControl.ts
+/** 0.62.0 · Control del peso frente a un peso de referencia (pedido de Montserrate, 29/12/2026, por el cambio de dieta).
+*  Referencia: 23,8 kg (última pesada, 15/12/2026). No debe llegar a perder el 5 % de ese peso (22,61 kg).
+*  Colores: verde si pierde menos del 2 %, naranja del 2 % en adelante, rojo al llegar al 5 %.
+*  El 2 % es el corte que ya usaba el parte entre dos pesadas; el 5 % es el límite que ha fijado ella.
+*  Para cambiar la referencia basta con cambiar PESO_REF (lo usan la app y el servidor de avisos). */
+const PESO_REF = {
+	kg: 23.8,
+	fecha: "2026-12-15"
+};
+const r2 = (n) => Math.round(n * 100) / 100;
+/** Peso en el que se alcanza el límite: 22,61 kg. */
+const PESO_LIMITE_KG = r2(PESO_REF.kg * (1 - 5 / 100));
+function desviacionPeso(kg) {
+	const difKg = r2(kg - PESO_REF.kg);
+	const pct = Math.round(difKg / PESO_REF.kg * 1e3) / 10;
+	const margenKg = r2(kg - PESO_LIMITE_KG);
+	const perdida = -(difKg / PESO_REF.kg) * 100;
+	return {
+		refKg: PESO_REF.kg,
+		limiteKg: PESO_LIMITE_KG,
+		difKg,
+		pct,
+		margenKg,
+		gastadoPct: Math.max(0, Math.min(100, Math.round(perdida / 5 * 100))),
+		color: kg <= PESO_LIMITE_KG ? "rojo" : perdida >= 2 ? "naranja" : "verde"
+	};
+}
+const es$1 = (n, dec = 2) => String(Math.round(n * 10 ** dec) / 10 ** dec).replace(".", ",");
+const signo$1 = (n, dec = 2) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${es$1(Math.abs(n), dec)}`;
+/** Una línea para el parte, el aviso al móvil y Telegram. */
+function textoDesviacion(d) {
+	const base = `Frente a ${es$1(d.refKg)} kg: ${signo$1(d.difKg)} kg (${signo$1(d.pct, 1)} %)`;
+	if (d.margenKg <= 0) return `${base} · LÍMITE DEL 5 % ALCANZADO (${es$1(d.limiteKg)} kg)`;
+	return `${base} · quedan ${es$1(d.margenKg)} kg hasta el límite del 5 % (${es$1(d.limiteKg)} kg)`;
 }
 /** Gramos de alimento proteico de una unidad casera de lo que se escribe en «Otro» o «Postre». Solo los grupos que
 *  cuentan; lo demás (verdura, hidratos, bebida vegetal, tofu…) no suma. */
@@ -3822,7 +3859,8 @@ const BASCULA = {
 	hospital: "báscula del hospital"
 };
 /** 0.61.0 · Peso del parte. Colores (los que ya había): naranja si baja un 2 % o más desde la pesada anterior, o si
-*  lleva DIAS_SIN_PESO días o más sin pesarse; gris si ese día no se pesó. Sin umbrales nuevos. */
+*  lleva DIAS_SIN_PESO días o más sin pesarse; gris si ese día no se pesó.
+*  0.62.0: además, naranja si ha perdido un 2 % o más frente a la referencia (23,8 kg) y rojo si llega al 5 %; el peso es diario. */
 function pesoDelParte(date, data) {
 	const pesos = [...data.weights.filter((w) => !w.deleted_at).map((w) => ({
 		d: w.at.slice(0, 10),
@@ -3845,14 +3883,18 @@ function pesoDelParte(date, data) {
 		antFecha: null,
 		bascula: null,
 		otraBascula: false,
-		ultimas: []
+		ultimas: [],
+		ref: null
 	};
 	const ant = porDia[porDia.length - 2];
 	const delDia = ult.d === date;
 	const dias = Math.round(((/* @__PURE__ */ new Date(date + "T12:00")).getTime() - (/* @__PURE__ */ new Date(ult.d + "T12:00")).getTime()) / 864e5);
 	const dif = ant ? Math.round((ult.kg - ant.kg) * 100) / 100 : null;
+	const baja = ant && dif != null && dif / ant.kg * 100 <= -2;
+	const ref = desviacionPeso(ult.kg);
 	return {
-		color: ant && dif != null && dif / ant.kg * 100 <= -2 || dias >= 3 ? "naranja" : delDia ? "verde" : "gris",
+		color: ref.color === "rojo" ? "rojo" : ref.color === "naranja" || baja || dias >= 1 ? "naranja" : delDia ? "verde" : "gris",
+		ref,
 		kg: ult.kg,
 		fecha: ult.d,
 		delDia,
@@ -3877,7 +3919,8 @@ function textoPeso(w) {
 		principal: "PESO: sin ninguna pesada apuntada",
 		detalle: "",
 		ultimas: "",
-		aviso
+		aviso,
+		ref: ""
 	};
 	return {
 		principal: `PESO: ${es(w.kg, 2)} kg`,
@@ -3888,6 +3931,7 @@ function textoPeso(w) {
 			w.otraBascula && w.dif != null ? "básculas distintas: la diferencia no es fiable" : ""
 		].filter(Boolean).join(" · "),
 		aviso,
+		ref: w.ref ? textoDesviacion(w.ref) : "",
 		ultimas: w.ultimas.length > 1 ? w.ultimas.map((p) => `${es(p.kg, 2)} (${diaMes(p.d)})`).join(" → ") : ""
 	};
 }
@@ -4497,7 +4541,7 @@ function buildParte(date, data) {
 function avisoParte(p) {
 	const tp = textoPeso(p.peso);
 	const title = `${p.peso.kg != null ? `⚖️ ${es(p.peso.kg, 2)} kg${p.peso.delDia ? "" : ` (${diaMes(p.peso.fecha)})`} · ` : ""}Parte del ${fechaCorta(p.date)} 🌅`;
-	const lineaPeso = `⚖️ ${tp.principal}${tp.aviso ? `\n${tp.aviso}` : ""}${tp.detalle ? `\n   ${tp.detalle}` : ""}`;
+	const lineaPeso = `⚖️ ${tp.principal}${tp.ref ? `\n${PUNTO[p.peso.ref.color]} ${tp.ref}` : ""}${tp.aviso ? `\n${tp.aviso}` : ""}${tp.detalle ? `\n   ${tp.detalle}` : ""}`;
 	if (p.sinDatos) return {
 		title,
 		body: `${lineaPeso}\nAyer no se registró nada en Huma.`
@@ -4536,6 +4580,7 @@ function avisoParte(p) {
 function textoParte(p) {
 	const tp = textoPeso(p.peso);
 	const t = `⚖️ ${tp.principal}\n${[
+		tp.ref ? `${PUNTO[p.peso.ref.color]} ${tp.ref}` : "",
 		tp.aviso,
 		tp.detalle ? `${PUNTO[p.peso.color]} ${tp.detalle}` : "",
 		tp.ultimas ? `Últimas pesadas: ${tp.ultimas}` : ""

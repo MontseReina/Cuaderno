@@ -63,6 +63,7 @@ export default function Parte() {
         <div className="parte-peso-kg">{p.peso.kg != null ? <>{String(p.peso.kg.toFixed(2)).replace('.', ',').replace(/,?0+$/, '')}<span> kg</span></> : '—'}</div>
         {p.peso.kg == null && <div className="small">Sin ninguna pesada apuntada</div>}
         {p.peso.kg != null && !p.peso.delDia && <div className="parte-peso-aviso">Ese día no se pesó · última pesada: {fechaLarga(p.peso.fecha!)} (hace {p.peso.dias} {p.peso.dias === 1 ? 'día' : 'días'})</div>}
+        {tp.ref && <div className="parte-peso-ref">{tp.ref}</div>}
         {tp.aviso && <div className="parte-peso-pregunta">{tp.aviso}</div>}
         {tp.detalle && <div className="small">{tp.detalle.split(' · ').filter((x) => !x.startsWith('ese día no se pesó') && !x.startsWith('última pesada')).join(' · ')}</div>}
         {tp.ultimas && <div className="muted small">Últimas pesadas: {tp.ultimas}</div>}

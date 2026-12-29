@@ -35,6 +35,7 @@ import {
   AGUA_DIA_ML, CENA_LIMITE, DIAS_SIN_PESO, HORAS_CENA_CAMA, MANO_HORAS, PRINCIPALES, batidoMl, enCasa, liquidosDelDia, ml, modoDelDia,
   pendientesDelDia, tomasHechas, tomasMetaDelDia,
 } from './avisos'
+import { desviacionPeso, textoDesviacion, type DesviacionPeso } from './pesoControl'
 import { finDe, fastingHours, totalFluids } from './nutrition'
 import { proteinaDia, DIA_MIN, DIA_MAX, META_PRINCIPAL, PROTEINA_DESDE } from './proteina'
 import { menuDelDia } from './menu'
@@ -89,6 +90,8 @@ export interface PesoParte {
   otraBascula: boolean
   /** Últimas pesadas (hasta 5, la más reciente al final). */
   ultimas: { d: string; kg: number }[]
+  /** 0.62.0 · Desviación frente al peso de referencia (23,8 kg) y margen hasta el límite del 5 %. */
+  ref: DesviacionPeso | null
 }
 export interface ProtFila { label: string; g: number; color: Color; registrada: boolean }
 
@@ -140,7 +143,8 @@ const vigente = (p: Product, d: string) => !p.deleted_at && (!p.start_date || p.
 const BASCULA: Record<string, string> = { inbody: 'báscula InBody', hospital: 'báscula del hospital' }
 
 /** 0.61.0 · Peso del parte. Colores (los que ya había): naranja si baja un 2 % o más desde la pesada anterior, o si
- *  lleva DIAS_SIN_PESO días o más sin pesarse; gris si ese día no se pesó. Sin umbrales nuevos. */
+ *  lleva DIAS_SIN_PESO días o más sin pesarse; gris si ese día no se pesó.
+ *  0.62.0: además, naranja si ha perdido un 2 % o más frente a la referencia (23,8 kg) y rojo si llega al 5 %; el peso es diario. */
 export function pesoDelParte(date: string, data: Pick<DatosParte, 'logs' | 'weights'>): PesoParte {
   const pesos = [
     ...data.weights.filter((w) => !w.deleted_at).map((w) => ({ d: w.at.slice(0, 10), kg: w.kg, src: w.source as string })),
@@ -149,14 +153,16 @@ export function pesoDelParte(date: string, data: Pick<DatosParte, 'logs' | 'weig
   // Una pesada por día (la última apuntada de ese día).
   const porDia = [...new Map(pesos.map((p) => [p.d, p])).values()]
   const ult = porDia[porDia.length - 1]
-  if (!ult) return { color: 'naranja', kg: null, fecha: null, delDia: false, dias: null, dif: null, antFecha: null, bascula: null, otraBascula: false, ultimas: [] }
+  if (!ult) return { color: 'naranja', kg: null, fecha: null, delDia: false, dias: null, dif: null, antFecha: null, bascula: null, otraBascula: false, ultimas: [], ref: null }
   const ant = porDia[porDia.length - 2]
   const delDia = ult.d === date
   const dias = Math.round((new Date(date + 'T12:00').getTime() - new Date(ult.d + 'T12:00').getTime()) / 86400000)
   const dif = ant ? Math.round((ult.kg - ant.kg) * 100) / 100 : null
   const baja = ant && dif != null && (dif / ant.kg) * 100 <= -2
+  const ref = desviacionPeso(ult.kg)
   return {
-    color: baja || dias >= DIAS_SIN_PESO ? 'naranja' : delDia ? 'verde' : 'gris',
+    color: ref.color === 'rojo' ? 'rojo' : ref.color === 'naranja' || baja || dias >= DIAS_SIN_PESO ? 'naranja' : delDia ? 'verde' : 'gris',
+    ref,
     kg: ult.kg, fecha: ult.d, delDia, dias, dif, antFecha: ant?.d ?? null,
     bascula: BASCULA[ult.src] ?? null, otraBascula: !!ant && ant.src !== ult.src,
     ultimas: porDia.slice(-5).map((p) => ({ d: p.d, kg: p.kg })),
@@ -166,10 +172,10 @@ export const AVISO_SIN_PESO = '👉 Pregunta a Estefanía por el peso: ese día 
 const signo = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${es(Math.abs(n), 2)}`
 const diaMes = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`
 /** Peso en texto: [línea principal, línea de detalle, últimas pesadas]. Lo usan el aviso, Telegram y la pantalla. */
-export function textoPeso(w: PesoParte): { principal: string; detalle: string; ultimas: string; aviso: string } {
+export function textoPeso(w: PesoParte): { principal: string; detalle: string; ultimas: string; aviso: string; ref: string } {
   // 0.61.1 · Si ese día no hay peso apuntado, recordatorio de preguntar (pedido de Montserrate, 28/12/2026).
   const aviso = w.delDia ? '' : AVISO_SIN_PESO
-  if (w.kg == null) return { principal: 'PESO: sin ninguna pesada apuntada', detalle: '', ultimas: '', aviso }
+  if (w.kg == null) return { principal: 'PESO: sin ninguna pesada apuntada', detalle: '', ultimas: '', aviso, ref: '' }
   const principal = `PESO: ${es(w.kg, 2)} kg`
   const det = [
     w.delDia ? '' : `ese día no se pesó · última pesada: ${fechaCorta(w.fecha!).split(' ')[0]} ${diaMes(w.fecha!)} (hace ${w.dias} ${w.dias === 1 ? 'día' : 'días'})`,
@@ -177,7 +183,7 @@ export function textoPeso(w: PesoParte): { principal: string; detalle: string; u
     w.bascula ?? '',
     w.otraBascula && w.dif != null ? 'básculas distintas: la diferencia no es fiable' : '',
   ].filter(Boolean).join(' · ')
-  return { principal, detalle: det, aviso, ultimas: w.ultimas.length > 1 ? w.ultimas.map((p) => `${es(p.kg, 2)} (${diaMes(p.d)})`).join(' → ') : '' }
+  return { principal, detalle: det, aviso, ref: w.ref ? textoDesviacion(w.ref) : '', ultimas: w.ultimas.length > 1 ? w.ultimas.map((p) => `${es(p.kg, 2)} (${diaMes(p.d)})`).join(' → ') : '' }
 }
 
 export function buildParte(date: string, data: DatosParte): Parte {
@@ -491,7 +497,7 @@ export function avisoParte(p: Parte): { title: string; body: string } {
   // 0.61.0 · El peso es lo primero: va en el título (lo que más grande se ve en el móvil) y en la primera línea.
   const tp = textoPeso(p.peso)
   const title = `${p.peso.kg != null ? `⚖️ ${es(p.peso.kg, 2)} kg${p.peso.delDia ? '' : ` (${diaMes(p.peso.fecha!)})`} · ` : ''}Parte del ${fechaCorta(p.date)} 🌅`
-  const lineaPeso = `⚖️ ${tp.principal}${tp.aviso ? `\n${tp.aviso}` : ''}${tp.detalle ? `\n   ${tp.detalle}` : ''}`
+  const lineaPeso = `⚖️ ${tp.principal}${tp.ref ? `\n${PUNTO[p.peso.ref!.color]} ${tp.ref}` : ''}${tp.aviso ? `\n${tp.aviso}` : ''}${tp.detalle ? `\n   ${tp.detalle}` : ''}`
   if (p.sinDatos) return { title, body: `${lineaPeso}\nAyer no se registró nada en Huma.` }
   const lineas: string[] = [lineaPeso]
   const BOCA_CUIDADO = /^Boca revisada|^Revisión de boca|^Boca no revisada/
@@ -521,7 +527,7 @@ export function avisoParte(p: Parte): { title: string; body: string } {
 export function textoParte(p: Parte): string {
   const tp = textoPeso(p.peso)
   // 0.61.0 · El peso abre el mensaje, separado del resto.
-  const t = `⚖️ ${tp.principal}\n${[tp.aviso, tp.detalle ? `${PUNTO[p.peso.color]} ${tp.detalle}` : '', tp.ultimas ? `Últimas pesadas: ${tp.ultimas}` : ''].filter(Boolean).join('\n')}\n━━━━━━━━━━━━\nHuma · Parte del ${fechaLarga(p.date)} 🌅`.replace(/\n\n/g, '\n')
+  const t = `⚖️ ${tp.principal}\n${[tp.ref ? `${PUNTO[p.peso.ref!.color]} ${tp.ref}` : '', tp.aviso, tp.detalle ? `${PUNTO[p.peso.color]} ${tp.detalle}` : '', tp.ultimas ? `Últimas pesadas: ${tp.ultimas}` : ''].filter(Boolean).join('\n')}\n━━━━━━━━━━━━\nHuma · Parte del ${fechaLarga(p.date)} 🌅`.replace(/\n\n/g, '\n')
   if (p.sinDatos) return `${t}\n\nAyer no se registró nada en Huma.`
   const l = (x: Linea) => `${PUNTO[x.color]} ${x.texto}${x.detalle ? ` · ${x.detalle}` : ''}`
   const bloque = (titulo: string, xs: Linea[]) => (xs.length ? `\n${titulo}\n${xs.map(l).join('\n')}` : '')
