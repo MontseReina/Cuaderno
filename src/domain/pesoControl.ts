@@ -24,15 +24,26 @@ export interface DesviacionPeso {
   color: 'verde' | 'naranja' | 'rojo'
 }
 
-export function desviacionPeso(kg: number): DesviacionPeso {
-  const difKg = r2(kg - PESO_REF.kg)
-  const pct = Math.round((difKg / PESO_REF.kg) * 1000) / 10
-  const margenKg = r2(kg - PESO_LIMITE_KG)
-  const perdida = -(difKg / PESO_REF.kg) * 100
+/** 0.62.2 · El peso de partida lo fija Montserrate desde la tarjeta de «Hoy»: es la pesada marcada con esta nota
+ *  (la más reciente). Si no hay ninguna, vale PESO_REF. Así no hace falta tocar la base de datos. */
+export const NOTA_PARTIDA = 'Peso de partida'
+export function pesoDePartida(weights: { at: string; kg: number; notes?: string | null; deleted_at?: string | null }[], hasta?: string): { kg: number; fecha: string } {
+  const m = weights
+    .filter((w) => !w.deleted_at && (w.notes ?? '').toLowerCase().startsWith(NOTA_PARTIDA.toLowerCase()) && (!hasta || w.at.slice(0, 10) <= hasta))
+    .sort((a, b) => b.at.localeCompare(a.at))[0]
+  return m ? { kg: m.kg, fecha: m.at.slice(0, 10) } : PESO_REF
+}
+
+export function desviacionPeso(kg: number, refKg: number = PESO_REF.kg): DesviacionPeso {
+  const limiteKg = r2(refKg * (1 - PESO_PERDIDA_MAX_PCT / 100))
+  const difKg = r2(kg - refKg)
+  const pct = Math.round((difKg / refKg) * 1000) / 10
+  const margenKg = r2(kg - limiteKg)
+  const perdida = -(difKg / refKg) * 100
   return {
-    refKg: PESO_REF.kg, limiteKg: PESO_LIMITE_KG, difKg, pct, margenKg,
+    refKg, limiteKg, difKg, pct, margenKg,
     gastadoPct: Math.max(0, Math.min(100, Math.round((perdida / PESO_PERDIDA_MAX_PCT) * 100))),
-    color: kg <= PESO_LIMITE_KG ? 'rojo' : perdida >= PESO_AVISO_PCT ? 'naranja' : 'verde',
+    color: kg <= limiteKg ? 'rojo' : perdida >= PESO_AVISO_PCT ? 'naranja' : 'verde',
   }
 }
 

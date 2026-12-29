@@ -933,3 +933,24 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .peso-hoy-ficha .baja { color: #b8433a; }
 .peso-hoy-ficha .sube { color: #3F6E78; }
 .peso-hoy-ficha.ultima { border: 2px solid #181818; }
+
+/* 0.62.2 · Peso en «Hoy», solo lo imprescindible: peso, % perdido y regla partida → límite */
+.peso-hoy-arriba { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+.peso-hoy-sello { border-radius: 14px; padding: .45rem .8rem; text-align: center; display: grid; background: #fff; border: 3px solid var(--line); min-width: 8.2rem; }
+.peso-hoy-sello.parte-verde { border-color: #3F6E78; }
+.peso-hoy-sello.parte-naranja { border-color: #d99a2b; }
+.peso-hoy-sello.parte-rojo { border-color: #b8433a; }
+.peso-hoy-sello span { font-size: 1.2rem; line-height: 1.1; }
+.peso-hoy-sello strong { font-size: 1.9rem; line-height: 1.05; font-weight: 800; }
+.peso-hoy-sello small { font-size: .8rem; }
+.peso-hoy-regla { height: 30px; margin-top: .5rem; }
+.peso-hoy-degradado { position: absolute; left: 0; right: 0; top: 8px; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #3F6E78 0%, #d99a2b 55%, #b8433a 100%); }
+.peso-hoy-regla .peso-hoy-punto { top: 0; width: 30px; height: 30px; margin-left: -15px; border-width: 5px; }
+.peso-hoy-extremos { display: flex; justify-content: space-between; }
+.peso-hoy-extremos div { display: grid; line-height: 1.2; }
+.peso-hoy-extremos div:last-child { text-align: right; }
+.peso-hoy-extremos small { font-size: .78rem; }
+.peso-hoy-extremos strong { font-size: 1.2rem; }
+.peso-hoy-alerta { background: #b8433a; color: #fff; font-weight: 800; border-radius: 8px; padding: .45rem .6rem; text-align: center; }
+.peso-hoy-partida { flex-basis: 100%; font-size: .85rem; display: flex; gap: .4rem; align-items: center; }
+.peso-hoy-partida input { width: auto; }

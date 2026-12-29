@@ -35,7 +35,7 @@ import {
   AGUA_DIA_ML, CENA_LIMITE, DIAS_SIN_PESO, HORAS_CENA_CAMA, MANO_HORAS, PRINCIPALES, batidoMl, enCasa, liquidosDelDia, ml, modoDelDia,
   pendientesDelDia, tomasHechas, tomasMetaDelDia,
 } from './avisos'
-import { desviacionPeso, textoDesviacion, type DesviacionPeso } from './pesoControl'
+import { desviacionPeso, pesoDePartida, textoDesviacion, type DesviacionPeso } from './pesoControl'
 import { finDe, fastingHours, totalFluids } from './nutrition'
 import { proteinaDia, DIA_MIN, DIA_MAX, META_PRINCIPAL, PROTEINA_DESDE } from './proteina'
 import { menuDelDia } from './menu'
@@ -159,7 +159,7 @@ export function pesoDelParte(date: string, data: Pick<DatosParte, 'logs' | 'weig
   const dias = Math.round((new Date(date + 'T12:00').getTime() - new Date(ult.d + 'T12:00').getTime()) / 86400000)
   const dif = ant ? Math.round((ult.kg - ant.kg) * 100) / 100 : null
   const baja = ant && dif != null && (dif / ant.kg) * 100 <= -2
-  const ref = desviacionPeso(ult.kg)
+  const ref = desviacionPeso(ult.kg, pesoDePartida(data.weights, date).kg)
   return {
     color: ref.color === 'rojo' ? 'rojo' : ref.color === 'naranja' || baja || dias >= DIAS_SIN_PESO ? 'naranja' : delDia ? 'verde' : 'gris',
     ref,

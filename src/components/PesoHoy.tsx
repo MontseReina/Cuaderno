@@ -1,36 +1,38 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { currentPatientId, save, useRows } from '../store'
 import { nowLocalInput } from '../domain/dates'
 import { pesoDelParte } from '../domain/parte'
-import { PESO_AVISO_PCT, PESO_PERDIDA_MAX_PCT, PESO_REF } from '../domain/pesoControl'
+import { NOTA_PARTIDA, PESO_PERDIDA_MAX_PCT, pesoDePartida } from '../domain/pesoControl'
 import type { WeightEntry, WeightSource } from '../store/types'
 
 const es = (n: number, dec = 2) => String(Math.round(n * 10 ** dec) / 10 ** dec).replace('.', ',')
-const signo = (n: number, dec = 2) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${es(Math.abs(n), dec)}`
 const diaMes = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`
 const BASCULAS: { value: WeightSource; label: string }[] = [
   { value: 'casa', label: 'Casa' }, { value: 'hospital', label: 'Hospital' }, { value: 'inbody', label: 'InBody' },
 ]
 
-/** 0.62.0 · El peso, lo primero de «Hoy» (pedido de Montserrate, 29/12/2026, por el cambio de dieta): peso de hoy
- *  (o la última pesada), cuánto ha perdido frente a la referencia de 23,8 kg, cuánto queda hasta el límite del 5 %
- *  y un hueco para apuntar el peso del día sin salir de la pantalla. */
+/** 0.62.0 · El peso, lo primero de «Hoy» (pedido de Montserrate, 29/12/2026, por el cambio de dieta).
+ *  0.62.2 · Solo lo imprescindible (tras ver la 0.62.1 dijo que seguía sin ser visual y con información repetida):
+ *  peso de hoy, cuánto ha perdido desde el peso de partida, y un indicador de partida → límite del 5 %.
+ *  Fuera: últimas pesadas, diferencia con la pesada anterior y la marca del 2 %. El peso de partida se fija
+ *  marcando la casilla al apuntar una pesada. */
 export default function PesoHoy({ today, enHospital }: { today: string; enHospital: boolean }) {
   const logs = useRows('daily_logs')
   const weights = useRows('weights')
   const w = pesoDelParte(today, { logs, weights })
+  const partida = pesoDePartida(weights, today)
   const [kg, setKg] = useState('')
   const [src, setSrc] = useState<WeightSource>(enHospital ? 'hospital' : 'casa')
+  const [esPartida, setEsPartida] = useState(false)
   const [abierto, setAbierto] = useState(false)
   const num = Number(kg.replace(',', '.'))
   const valido = kg !== '' && num >= 5 && num <= 150
   const guardar = async () => {
-    await save('weights', { at: nowLocalInput(), kg: Math.round(num * 100) / 100, source: src, patient_id: currentPatientId() } as WeightEntry)
-    setKg(''); setAbierto(false)
+    await save('weights', { at: nowLocalInput(), kg: Math.round(num * 100) / 100, source: src, patient_id: currentPatientId(), ...(esPartida ? { notes: NOTA_PARTIDA } : {}) } as WeightEntry)
+    setKg(''); setAbierto(false); setEsPartida(false)
   }
   const r = w.ref
-  const color = !w.delDia && (!r || r.color === 'verde') ? 'naranja' : r?.color ?? 'naranja'
+  const color = r?.color ?? 'naranja'
   const form = (
     <div className="peso-hoy-form">
       <input type="text" inputMode="decimal" placeholder="kg" aria-label="Peso de hoy en kilos" value={kg} onChange={(e) => setKg(e.target.value.replace(/[^\d.,]/g, ''))} />
@@ -38,71 +40,43 @@ export default function PesoHoy({ today, enHospital }: { today: string; enHospit
         {BASCULAS.map((b) => <button key={b.value} type="button" className={'btn sm ' + (src === b.value ? '' : 'ghost')} onClick={() => setSrc(b.value)}>{b.label}</button>)}
       </div>
       <button className="btn" disabled={!valido} onClick={guardar}>Guardar peso</button>
+      <label className="peso-hoy-partida"><input type="checkbox" checked={esPartida} onChange={(e) => setEsPartida(e.target.checked)} /><span>Es el nuevo <strong>peso de partida</strong> (el 5 % se cuenta desde aquí)</span></label>
     </div>
   )
   return (
     <section className={'card peso-hoy parte-' + color} aria-label="Peso">
-      <div className="peso-hoy-cab">
-        <span className="parte-peso-tit">⚖️ Peso</span>
-        <span className="small">{w.kg == null ? '' : w.delDia ? 'pesado hoy' : `última pesada: ${diaMes(w.fecha!)} (hace ${w.dias} ${w.dias === 1 ? 'día' : 'días'})`}</span>
+      <div className="peso-hoy-arriba">
+        <div>
+          <div className="parte-peso-tit">⚖️ Peso{w.kg != null && !w.delDia ? ` · ${diaMes(w.fecha!)}` : w.delDia ? ' · hoy' : ''}</div>
+          <div className="peso-hoy-kg">{w.kg != null ? <>{es(w.kg)}<span> kg</span></> : '—'}</div>
+        </div>
+        {r && (
+          <div className={'peso-hoy-sello parte-' + r.color}>
+            <span aria-hidden="true">{r.difKg < 0 ? '📉' : r.difKg > 0 ? '📈' : '✅'}</span>
+            <strong>{r.difKg < 0 ? `−${es(-r.pct, 1)} %` : r.difKg > 0 ? `+${es(r.pct, 1)} %` : '0 %'}</strong>
+            <small>{r.difKg < 0 ? `ha perdido ${es(-r.difKg)} kg` : r.difKg > 0 ? `ha ganado ${es(r.difKg)} kg` : 'no ha perdido'}</small>
+          </div>
+        )}
       </div>
-      <div className="peso-hoy-kg">{w.kg != null ? <>{es(w.kg)}<span> kg</span></> : '—'}</div>
 
-      {/* 0.62.1 · Más visual (pedido de Montserrate, 29/12/2026): tres recuadros de color, barra con zonas y pesadas en fichas. */}
       {r && (
         <>
-          <div className="peso-hoy-cuadros">
-            <div className={'peso-hoy-cuadro parte-' + r.color}>
-              <span className="peso-hoy-ico" aria-hidden="true">{r.difKg < 0 ? '📉' : r.difKg > 0 ? '📈' : '⚖️'}</span>
-              <strong>{r.difKg === 0 ? 'Igual' : `${signo(r.difKg)} kg`}</strong>
-              <span className="peso-hoy-pct">{r.difKg === 0 ? '0 %' : `${signo(r.pct, 1)} %`}</span>
-              <small>desde {es(PESO_REF.kg)} kg</small>
-            </div>
-            <div className={'peso-hoy-cuadro parte-' + r.color}>
-              <span className="peso-hoy-ico" aria-hidden="true">{r.margenKg > 0 ? '🛟' : '🚨'}</span>
-              <strong>{r.margenKg > 0 ? `${es(r.margenKg)} kg` : 'Límite'}</strong>
-              <span className="peso-hoy-pct">{r.margenKg > 0 ? 'de margen' : 'alcanzado'}</span>
-              <small>{r.margenKg > 0 ? `hasta ${es(r.limiteKg)} kg` : 'avisar hoy al equipo'}</small>
-            </div>
-            {w.dif != null && (
-              <div className={'peso-hoy-cuadro parte-' + (w.otraBascula ? 'gris' : w.dif < 0 ? 'naranja' : 'verde')}>
-                <span className="peso-hoy-ico" aria-hidden="true">{w.dif < 0 ? '🔻' : w.dif > 0 ? '🔺' : '➖'}</span>
-                <strong>{w.dif === 0 ? 'Igual' : `${signo(w.dif)} kg`}</strong>
-                <span className="peso-hoy-pct">desde el {diaMes(w.antFecha!)}</span>
-                <small>{w.otraBascula ? 'otra báscula: poco fiable' : 'pesada anterior'}</small>
-              </div>
-            )}
+          <div className="peso-hoy-regla" role="img" aria-label={`Ha gastado el ${r.gastadoPct} % del margen entre el peso de partida y el límite`}>
+            <div className="peso-hoy-degradado" />
+            <b className="peso-hoy-punto" style={{ left: `${Math.min(Math.max(r.gastadoPct, 2), 98)}%` }} />
           </div>
-          <div className="peso-hoy-regla" role="img" aria-label={`Gastado el ${r.gastadoPct} % del margen hasta el límite del ${PESO_PERDIDA_MAX_PCT} %`}>
-            <div className="peso-hoy-zonas"><i className="z-verde" style={{ width: `${(PESO_AVISO_PCT / PESO_PERDIDA_MAX_PCT) * 100}%` }} /><i className="z-naranja" /><i className="z-rojo" /></div>
-            <b className={'peso-hoy-punto parte-' + r.color} style={{ left: `${Math.min(r.gastadoPct, 97)}%` }} />
+          <div className="peso-hoy-extremos">
+            <div><small>🟢 Partida · {diaMes(partida.fecha)}</small><strong>{es(r.refKg)} kg</strong></div>
+            <div><small>🔴 Límite −{PESO_PERDIDA_MAX_PCT} %</small><strong>{es(r.limiteKg)} kg</strong></div>
           </div>
-          <div className="peso-hoy-escala small"><span>🟢 {es(r.refKg)} kg</span><span>🟠 −{PESO_AVISO_PCT} %</span><span>🔴 límite −{PESO_PERDIDA_MAX_PCT} % · <strong>{es(r.limiteKg)} kg</strong></span></div>
+          {r.margenKg <= 0 && <div className="peso-hoy-alerta">🚨 Ha llegado al límite del {PESO_PERDIDA_MAX_PCT} %: avisar hoy al equipo</div>}
         </>
-      )}
-      {w.ultimas.length > 1 && (
-        <div className="peso-hoy-fichas" aria-label="Últimas pesadas">
-          {w.ultimas.map((p, i) => {
-            const ant = i > 0 ? w.ultimas[i - 1].kg : null
-            const d = ant == null ? 0 : p.kg - ant
-            return (
-              <div key={p.d} className={'peso-hoy-ficha' + (i === w.ultimas.length - 1 ? ' ultima' : '')}>
-                <small>{diaMes(p.d)}</small>
-                <strong>{es(p.kg)}</strong>
-                <span className={d < 0 ? 'baja' : d > 0 ? 'sube' : ''}>{ant == null ? ' ' : d < 0 ? '▼' : d > 0 ? '▲' : '='}</span>
-              </div>
-            )
-          })}
-        </div>
       )}
 
       {!w.delDia ? (
-        <div className="peso-hoy-falta">
-          <strong>Falta el peso de hoy.</strong> Se pesa todos los días, a la misma hora y con la misma báscula.
-          {form}
-        </div>
+        <div className="peso-hoy-falta"><strong>✏️ Falta el peso de hoy</strong>{form}</div>
       ) : abierto ? form : (
-        <div className="small"><button type="button" className="btn sm ghost" onClick={() => setAbierto(true)}>Apuntar otra pesada</button> · <Link to="/nutricion">ver todas</Link></div>
+        <div><button type="button" className="btn sm ghost" onClick={() => setAbierto(true)}>✏️ Cambiar el peso de hoy</button></div>
       )}
     </section>
   )

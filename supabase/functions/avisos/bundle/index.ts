@@ -3561,21 +3561,28 @@ const PESO_REF = {
 	fecha: "2026-12-15"
 };
 const r2 = (n) => Math.round(n * 100) / 100;
-/** Peso en el que se alcanza el límite: 22,61 kg. */
-const PESO_LIMITE_KG = r2(PESO_REF.kg * (1 - 5 / 100));
-function desviacionPeso(kg) {
-	const difKg = r2(kg - PESO_REF.kg);
-	const pct = Math.round(difKg / PESO_REF.kg * 1e3) / 10;
-	const margenKg = r2(kg - PESO_LIMITE_KG);
-	const perdida = -(difKg / PESO_REF.kg) * 100;
+r2(PESO_REF.kg * (1 - 5 / 100));
+function pesoDePartida(weights, hasta) {
+	const m = weights.filter((w) => !w.deleted_at && (w.notes ?? "").toLowerCase().startsWith("Peso de partida".toLowerCase()) && (!hasta || w.at.slice(0, 10) <= hasta)).sort((a, b) => b.at.localeCompare(a.at))[0];
+	return m ? {
+		kg: m.kg,
+		fecha: m.at.slice(0, 10)
+	} : PESO_REF;
+}
+function desviacionPeso(kg, refKg = PESO_REF.kg) {
+	const limiteKg = r2(refKg * (1 - 5 / 100));
+	const difKg = r2(kg - refKg);
+	const pct = Math.round(difKg / refKg * 1e3) / 10;
+	const margenKg = r2(kg - limiteKg);
+	const perdida = -(difKg / refKg) * 100;
 	return {
-		refKg: PESO_REF.kg,
-		limiteKg: PESO_LIMITE_KG,
+		refKg,
+		limiteKg,
 		difKg,
 		pct,
 		margenKg,
 		gastadoPct: Math.max(0, Math.min(100, Math.round(perdida / 5 * 100))),
-		color: kg <= PESO_LIMITE_KG ? "rojo" : perdida >= 2 ? "naranja" : "verde"
+		color: kg <= limiteKg ? "rojo" : perdida >= 2 ? "naranja" : "verde"
 	};
 }
 const es$1 = (n, dec = 2) => String(Math.round(n * 10 ** dec) / 10 ** dec).replace(".", ",");
@@ -3891,7 +3898,7 @@ function pesoDelParte(date, data) {
 	const dias = Math.round(((/* @__PURE__ */ new Date(date + "T12:00")).getTime() - (/* @__PURE__ */ new Date(ult.d + "T12:00")).getTime()) / 864e5);
 	const dif = ant ? Math.round((ult.kg - ant.kg) * 100) / 100 : null;
 	const baja = ant && dif != null && dif / ant.kg * 100 <= -2;
-	const ref = desviacionPeso(ult.kg);
+	const ref = desviacionPeso(ult.kg, pesoDePartida(data.weights, date).kg);
 	return {
 		color: ref.color === "rojo" ? "rojo" : ref.color === "naranja" || baja || dias >= 1 ? "naranja" : delDia ? "verde" : "gris",
 		ref,
