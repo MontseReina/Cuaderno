@@ -167,7 +167,7 @@ export async function tick(env: Env, fetchFn: typeof fetch, date: string, hhmm: 
   const [cycles, logs, weights, products, intakes, hechos, subs, menus] = await Promise.all([
     d.get<Cycle>(`cycles?select=*&patient_id=eq.${pid}&deleted_at=is.null`),
     d.get<DailyLog>(`daily_logs?select=*&patient_id=eq.${pid}&deleted_at=is.null&date=gte.${addDays(date, -16)}`),
-    d.get<WeightEntry>(`weights?select=*&patient_id=eq.${pid}&deleted_at=is.null&at=gte.${addDays(date, -40)}`),
+    d.get<WeightEntry>(`weights?select=*&patient_id=eq.${pid}&deleted_at=is.null&at=gte.${addDays(date, -400)}`), // 0.62.2: 400 días, para no perder la pesada marcada como peso de partida
     d.get<Product>(`products?select=*&patient_id=eq.${pid}&deleted_at=is.null`),
     d.get<Intake>(`intakes?select=*&patient_id=eq.${pid}&deleted_at=is.null&date=in.(${ayer},${date})`),
     d.get<{ date: string; momento: string }>(`avisos?select=date,momento&patient_id=eq.${pid}&area=eq.envio&date=in.(${ayer},${date})`),

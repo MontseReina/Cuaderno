@@ -4873,7 +4873,7 @@ async function tick(env, fetchFn, date, hhmm, dry = false, reenviarParte = false
 	const [cycles, logs, weights, products, intakes, hechos, subs, menus] = await Promise.all([
 		d.get(`cycles?select=*&patient_id=eq.${pid}&deleted_at=is.null`),
 		d.get(`daily_logs?select=*&patient_id=eq.${pid}&deleted_at=is.null&date=gte.${addDays(date, -16)}`),
-		d.get(`weights?select=*&patient_id=eq.${pid}&deleted_at=is.null&at=gte.${addDays(date, -40)}`),
+		d.get(`weights?select=*&patient_id=eq.${pid}&deleted_at=is.null&at=gte.${addDays(date, -400)}`),
 		d.get(`products?select=*&patient_id=eq.${pid}&deleted_at=is.null`),
 		d.get(`intakes?select=*&patient_id=eq.${pid}&deleted_at=is.null&date=in.(${ayer},${date})`),
 		d.get(`avisos?select=date,momento&patient_id=eq.${pid}&area=eq.envio&date=in.(${ayer},${date})`),
