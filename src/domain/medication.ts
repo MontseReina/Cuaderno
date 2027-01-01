@@ -2,6 +2,7 @@ import type { Cycle, DailyLog, Intake, Product } from '../store/types'
 import { MOUTH_SIGNS } from './catalogs'
 import { afterChemoGate, cycleContext, type CycleContext } from './cycle'
 import { backend } from '../store'
+import { addDays, wallClock } from './dates'
 
 export type TrafficWindow = 'mtx' | 'cddp_adm' | 'nadir' | 'infusion' | 'cirugia'
 
@@ -27,6 +28,23 @@ export function trafficWindow(ctx: CycleContext, date: string): TrafficWindow | 
   if (ctx.day === 0 || (ctx.inCycle && ctx.cycle.end_at && date <= ctx.cycle.end_at.slice(0, 10))) return 'infusion'
   if (ctx.inCycle) return ctx.cycle.drugs.includes('MTX') ? 'mtx' : 'cddp_adm'
   return ctx.nadir ? 'nadir' : null
+}
+
+/** 0.63.1 · ¿Toca ese día el baño de sales de Epsom?
+ *  · Metotrexato: los días de perfusión (como hasta ahora).
+ *  · Cisplatino y/o adriamicina (perfusión continua de 48 h): solo el día en que se cumplen 48 h del inicio de la
+ *    perfusión (con la hora de inicio apuntada, ese momento exacto; sin ella, D2). Petición de Montserrate, 01/01/2027. */
+export const HORAS_EPSOM_TRAS_INICIO = 48
+export function epsomAplica(ctx: CycleContext, date: string): boolean {
+  if (inSurgeryWindow(date) || !ctx.cycle) return false
+  if (ctx.cycle.drugs.includes('MTX')) return trafficWindow(ctx, date) === 'infusion'
+  const c = ctx.cycle
+  const ini = wallClock(c.start_at)
+  if (ini.length >= 16) {
+    const t = new Date(new Date(ini + ':00Z').getTime() + HORAS_EPSOM_TRAS_INICIO * 3600000).toISOString().slice(0, 10)
+    return date === t
+  }
+  return date === addDays((c.start_at ?? c.planned_date).slice(0, 10), 2)
 }
 
 /** 0.53.0 · «Solo si…» ligado a un signo de la boca (p. ej. «hay herpes activo»): la toma se activa sola el día en que

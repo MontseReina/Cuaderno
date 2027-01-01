@@ -71,7 +71,7 @@ export const PREVENTIVE: PreventiveDef[] = [
   { key: 'temperatura', label: 'Temperatura tomada', group: 'Neutropenia (D7-14)', when: 'nadir' },
   { key: 'manos', label: 'Higiene de manos de todos en casa', group: 'Neutropenia (D7-14)', when: 'nadir' },
   { key: 'liquidos_mtx', label: 'Líquidos abundantes y pH urinario controlado', group: 'Día de metotrexato', when: 'mtx' },
-  { key: 'epsom_mtx', label: 'Baño de sales de Epsom', group: 'Día de perfusión (metotrexato, cisplatino, adriamicina)', when: 'infusion', help: 'Agua templada, 15-20 min. Con catéter central: sin sumergir el apósito (de cintura para abajo, o la zona bien tapada y seca). Aclarar al salir.' },
+  { key: 'epsom_mtx', label: 'Baño de sales de Epsom', group: 'Sales de Epsom (metotrexato: día de perfusión · cisplatino / adriamicina: a las 48 h del inicio)', when: 'infusion', help: 'Agua templada, 15-20 min. Con catéter central: sin sumergir el apósito (de cintura para abajo, o la zona bien tapada y seca). Aclarar al salir.' },
 ]
 
 export const CARB_HELP: Record<string, { label: string; help: string }> = {

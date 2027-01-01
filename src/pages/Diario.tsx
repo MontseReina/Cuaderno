@@ -5,7 +5,7 @@ import { useDailyDraft } from '../store/useDailyDraft'
 import type { DailyLog, FeverCause, NauseaDia, OtherSymptom, PhlegmColor, PreventiveMark, VomitEpisode, VomitKind } from '../store/types'
 import { addDays, fmtDate, todayStr } from '../domain/dates'
 import { cycleContext, dailyTraffic, isMtxPerfusionDay, symptomsForToday, vomitSeverity } from '../domain/cycle'
-import { medicationProgress, trafficWindow } from '../domain/medication'
+import { medicationProgress, trafficWindow, epsomAplica } from '../domain/medication'
 import {
   BRISTOL_HELP, FATIGUE_LABELS, FEVER_CAUSES, MOOD_FACES, MODE_LABELS,
   PREVENTIVE, PHLEGM_COLORS, VOMIT_KINDS, SEVERITY_LABELS, STOOL_COLORS, SYMPTOMS, URINE_COLORS, URINE_LABELS, DRUG_WATCH, DRUG_LABELS,
@@ -79,7 +79,7 @@ export default function Diario() {
   const prev = [1, 2, 3].map((n) => byDate.get(addDays(date, -n))).filter((l): l is DailyLog => !!l)
   const traffic = dailyTraffic(draft, prev, ctx, defs)
   const hasCatheter = !!patient?.catheter_type
-  const preventive = PREVENTIVE.filter((p) => !p.when || p.when === 'siempre' || (p.when === 'nadir' && ctx.nadir) || (p.when === 'cateter' && hasCatheter) || (p.when === 'mtx' && isMtxPerfusionDay(cycles, date)) || (p.when === 'infusion' && trafficWindow(ctx, date) === 'infusion'))
+  const preventive = PREVENTIVE.filter((p) => !p.when || p.when === 'siempre' || (p.when === 'nadir' && ctx.nadir) || (p.when === 'cateter' && hasCatheter) || (p.when === 'mtx' && isMtxPerfusionDay(cycles, date)) || (p.when === 'infusion' && epsomAplica(ctx, date)))
   const groups = useMemo(() => Array.from(new Set(preventive.map((p) => p.group))), [preventive])
   const otros = draft.extra?.other_symptoms ?? []
   const symptomsMarked = Object.values(draft.symptoms).filter((v) => v > 0).length + otros.filter((o) => o.text?.trim()).length

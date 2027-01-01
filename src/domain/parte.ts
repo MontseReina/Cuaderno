@@ -31,7 +31,7 @@ import { hambre, motivosNoTermina, resumenBoca, resumenHeces, resumenPiel, resum
 import { buildSignos, RANGOS_SIGNOS, type Alerta } from './informeSignosEjercicio'
 import { afterChemoGate, cycleContext, isMtxPerfusionDay, otrosSintomas } from './cycle'
 import { sesionesTratamiento } from './fases'
-import { trafficWindow } from './medication'
+import { trafficWindow, epsomAplica } from './medication'
 import {
   AGUA_DIA_ML, CENA_LIMITE, DIAS_SIN_PESO, HORAS_CENA_CAMA, MANO_HORAS, PRINCIPALES, batidoMl, enCasa, liquidosDelDia, ml, modoDelDia,
   pendientesDelDia, tomasHechas, tomasMetaDelDia,
@@ -302,7 +302,7 @@ export function buildParte(date: string, data: DatosParte): Parte {
   // ---------- Cuidados preventivos ----------
   const ctx = cycleContext(data.cycles, date)
   const hasCatheter = !!data.patient?.catheter_type?.trim()
-  const aplica = PREVENTIVE.filter((x) => !x.when || x.when === 'siempre' || (x.when === 'nadir' && ctx.nadir) || (x.when === 'cateter' && hasCatheter) || (x.when === 'mtx' && isMtxPerfusionDay(data.cycles, date)) || (x.when === 'infusion' && trafficWindow(ctx, date) === 'infusion'))
+  const aplica = PREVENTIVE.filter((x) => !x.when || x.when === 'siempre' || (x.when === 'nadir' && ctx.nadir) || (x.when === 'cateter' && hasCatheter) || (x.when === 'mtx' && isMtxPerfusionDay(data.cycles, date)) || (x.when === 'infusion' && epsomAplica(ctx, date)))
     .filter((x) => x.key !== 'boca_revisada')
   if (aplica.length) {
     const marca = (k: string) => log.preventive?.[k]

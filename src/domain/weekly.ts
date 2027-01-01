@@ -3,7 +3,7 @@
 import type { Cycle, DailyLog, Diagnosis, ExerciseSession, Intake, Meal, Patient, Product, VitalEntry, WeightEntry } from '../store/types'
 import { addDays, todayStr } from './dates'
 import { afterChemoGate, corticoidAlert, cycleContext, otrosSintomas, isCisplatinDay, isMtxPerfusionDay, vomitSeverity, type CycleContext } from './cycle'
-import { medicationProgress, trafficWindow } from './medication'
+import { medicationProgress, trafficWindow, epsomAplica } from './medication'
 import { dayCompleteness } from './completeness'
 import { dayNutrition, fastingHours, isFatSlot, mealTraffic, totalFluids, weekMode } from './nutrition'
 import { FLUID_TARGET, GAS_KINDS, PREVENTIVE, SEAWATER_TARGET_ML, STOOL_COLORS, SYMPTOMS, SYNC_ITEMS, URINE_LABELS, VOMIT_KINDS, CUP_ML } from './catalogs'
@@ -361,7 +361,7 @@ function preventivos(days: string[], logOf: (d: string) => DailyLog | undefined,
   for (const d of days) {
     const c = ctx(d)
     const l = logOf(d)
-    const aplica = PREVENTIVE.filter((p) => !p.when || p.when === 'siempre' || (p.when === 'nadir' && c.nadir) || (p.when === 'cateter' && hasCatheter) || (p.when === 'mtx' && isMtxPerfusionDay(data.cycles, d)) || (p.when === 'infusion' && trafficWindow(c, d) === 'infusion'))
+    const aplica = PREVENTIVE.filter((p) => !p.when || p.when === 'siempre' || (p.when === 'nadir' && c.nadir) || (p.when === 'cateter' && hasCatheter) || (p.when === 'mtx' && isMtxPerfusionDay(data.cycles, d)) || (p.when === 'infusion' && epsomAplica(c, d)))
     for (const p of aplica) {
       const mark = l?.preventive?.[p.key]
       if (mark === 'np') continue
