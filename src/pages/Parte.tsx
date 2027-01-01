@@ -125,6 +125,16 @@ export default function Parte() {
             {p.rescatesNausea.length > 0 && <p className="small">Apuntado en náuseas: {p.rescatesNausea.join(' · ')}</p>}
           </div>
 
+          {p.suplementos && (
+            <div className="card">
+              <h3>🌿 Suplementos</h3>
+              <Lineas xs={[p.suplementos.linea]} />
+              {p.suplementos.noDadas.length > 0 && <p className="small"><strong>No se dio:</strong> {p.suplementos.noDadas.map((x) => `${x.nombre} (${x.momento}${x.motivo ? ` · ${x.motivo}` : ''})`).join(' · ')}</p>}
+              {p.suplementos.noPrecisa.length > 0 && <p className="small"><strong>No precisa:</strong> {p.suplementos.noPrecisa.map((x) => `${x.nombre} (${x.momento})`).join(' · ')}</p>}
+              {p.suplementos.sinMarcar.length > 0 && <p className="small muted"><strong>Sin marcar:</strong> {p.suplementos.sinMarcar.map((x) => `${x.nombre} (${x.momento})`).join(' · ')}</p>}
+            </div>
+          )}
+
           <div className="card">
             <h3>🍽 Nutrición</h3>
             <Lineas xs={p.nutricion} />

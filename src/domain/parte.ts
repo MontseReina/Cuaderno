@@ -29,7 +29,8 @@ import { alertasEjercicio, descansoMedio, esSalto, finSesion, libresHechos, medi
 import { AYUNO_MAX_H, LOCATIONS, PREVENTIVE, STOOL_COLORS, SYMPTOMS, TOMAS, URINE_LABELS } from './catalogs'
 import { hambre, motivosNoTermina, resumenBoca, resumenHeces, resumenPiel, resumenTripa, resumenUnas } from './digestion'
 import { buildSignos, RANGOS_SIGNOS, type Alerta } from './informeSignosEjercicio'
-import { cycleContext, isMtxPerfusionDay, otrosSintomas } from './cycle'
+import { afterChemoGate, cycleContext, isMtxPerfusionDay, otrosSintomas } from './cycle'
+import { sesionesTratamiento } from './fases'
 import { trafficWindow } from './medication'
 import {
   AGUA_DIA_ML, CENA_LIMITE, DIAS_SIN_PESO, HORAS_CENA_CAMA, MANO_HORAS, PRINCIPALES, batidoMl, enCasa, liquidosDelDia, ml, modoDelDia,
@@ -74,6 +75,9 @@ export interface DatosParte {
 }
 
 export interface Linea { color: Color; texto: string; detalle?: string }
+export interface SupFila { nombre: string; momento: string; motivo?: string }
+export interface SuplementosParte { previstas: number; dadas: number; noDadas: SupFila[]; noPrecisa: SupFila[]; sinMarcar: SupFila[]; linea: Linea; diaQuimio: boolean }
+
 export interface RescateFila { nombre: string; estado: 'dada' | 'np' | 'no_dada' | 'sin_marcar'; veces: number; momentos: string[]; motivo?: string }
 /** 0.61.0 · Peso, lo primero del parte. `delDia` = se pesó ese día; si no, es la última pesada (con `dias` de antigüedad). */
 export interface PesoParte {
@@ -115,6 +119,9 @@ export interface Parte {
   deposiciones: Linea | null
   rescate: RescateFila[]
   rescatesNausea: string[]
+  /** 0.63.0 · Suplementos del día (bloques «en ciclo» y «fuera de ciclo»): los no dados (con motivo), los que no
+   *  precisaba y los que quedaron sin marcar. Pedido de Montserrate el 01/01/2027. Null si no había ninguno previsto. */
+  suplementos: SuplementosParte | null
   nutricion: Linea[]
   proteina: { total: number; color: Color; tomas: ProtFila[] } | null
   hidratacion: Linea | null
@@ -194,7 +201,7 @@ export function buildParte(date: string, data: DatosParte): Parte {
   const loc = LOCATIONS.find((x) => x.value === (log?.location ?? 'casa'))
   const out: Parte = {
     date, fase: modo === 'quimio' ? 'Semana de quimio' : 'Semana nadir', lugar: loc ? `${loc.emoji} ${loc.short}` : '',
-    sinDatos: !log, sinRellenar: [], peso: pesoDelParte(date, data), signos: [], boca: [], constantes: [], orina: null, preventivos: null, deposiciones: null, rescate: [], rescatesNausea: [], nutricion: [],
+    sinDatos: !log, sinRellenar: [], peso: pesoDelParte(date, data), signos: [], boca: [], constantes: [], orina: null, preventivos: null, deposiciones: null, rescate: [], rescatesNausea: [], suplementos: null, nutricion: [],
     proteina: null, hidratacion: null, descanso: [], ejercicio: [], otros: [], notas: null, rojos: 0, naranjas: 0,
   }
 
@@ -359,6 +366,47 @@ export function buildParte(date: string, data: DatosParte): Parte {
   }
   out.rescatesNausea = (log.extra?.nausea?.rescates ?? []).map((x) => `${x.med}${x.time ? ` a las ${hora(x.time)}` : ''}${x.efecto ? ` (${x.efecto === 'si' ? 'funcionó' : x.efecto === 'algo' ? 'funcionó algo' : 'no funcionó'})` : ''}`)
 
+  // ---------- Suplementos (0.63.0, pedido de Montserrate el 01/01/2027) ----------
+  // Mismas reglas que el informe semanal: solo los bloques «en ciclo» y «fuera de ciclo»; en días de quimio (semana de
+  // quimio o 48 h antes de una sesión) los de «fuera de ciclo» no tocan; tampoco los que están en rojo en el semáforo de
+  // esa ventana, los condicionales («solo si…»), los de otros días de la semana ni los que aún esperan días tras la quimio.
+  {
+    const ctxS = cycleContext(data.cycles, date)
+    const ventana = trafficWindow(ctxS, date)
+    const dow = new Date(date + 'T12:00').getDay()
+    const ses = sesionesTratamiento(data.patient?.protocol_start, data.cycles).filter((x) => x.kind !== 'cirugia')
+    const diaQuimio = modo === 'quimio' || ses.some((x) => x.date > date && x.date <= addDays(date, 2))
+    const esRescate = (n: string) => RESCATE.some((r) => r.re.test(n))
+    const sup: SuplementosParte = { previstas: 0, dadas: 0, noDadas: [], noPrecisa: [], sinMarcar: [], linea: { color: 'gris', texto: '' }, diaQuimio }
+    for (const pr of data.products) {
+      if (pr.block !== 'sup_ciclo' && pr.block !== 'sup_fuera') continue
+      if (!vigente(pr, date) || !pr.moments?.length || pr.condition || esRescate(pr.name)) continue
+      if (pr.weekdays?.length && !pr.weekdays.includes(dow)) continue
+      if (afterChemoGate(pr, data.cycles, date)?.waiting) continue
+      if (ventana && pr.traffic?.[ventana] === 'rojo') continue
+      if (diaQuimio && pr.block === 'sup_fuera') continue
+      for (const m of pr.moments) {
+        const it = intakesDia.find((i) => i.product_id === pr.id && i.moment === m)
+        const fila: SupFila = { nombre: pr.name, momento: MOMENTO[m] ?? m }
+        if (it?.status === 'no_precisa') { sup.noPrecisa.push(fila); continue }
+        sup.previstas++
+        if (it?.status === 'dada' || (it?.status == null && it?.taken)) sup.dadas++
+        else if (it?.status === 'no_dada') sup.noDadas.push({ ...fila, motivo: it.reason || undefined })
+        else sup.sinMarcar.push(fila)
+      }
+    }
+    if (sup.previstas || sup.noPrecisa.length) {
+      const pctD = sup.previstas ? Math.round((sup.dadas / sup.previstas) * 100) : 100
+      // Colores de la línea: los mismos del informe semanal y de los cuidados preventivos (provisionales).
+      sup.linea = {
+        color: !sup.previstas ? 'verde' : sup.dadas === sup.previstas ? 'verde' : pctD >= 80 ? 'naranja' : 'rojo',
+        texto: sup.previstas ? `Suplementos: ${sup.dadas} de ${sup.previstas} tomas dadas (${pctD} %)` : 'Suplementos: ninguna toma prevista',
+        detalle: [sup.noPrecisa.length ? `${sup.noPrecisa.length} no precisa` : '', diaQuimio ? 'día de quimio: solo los «en ciclo»' : ''].filter(Boolean).join(' · ') || undefined,
+      }
+      out.suplementos = sup
+    }
+  }
+
   // ---------- Nutrición ----------
   const ay = fastingHours(log, vispera)
   if (ay == null) out.nutricion.push({ color: 'gris', texto: 'Ayuno de la noche: faltan horas para calcularlo' })
@@ -484,7 +532,7 @@ export function buildParte(date: string, data: DatosParte): Parte {
   out.notas = log.notes?.trim() || null
 
   out.signos = porGravedad(out.signos)
-  const todas = [...out.signos, ...out.constantes, ...out.boca, ...(out.orina ? [out.orina] : []), ...(out.preventivos ? [out.preventivos.linea] : []), ...(out.deposiciones ? [out.deposiciones] : []), ...out.nutricion, ...(out.hidratacion ? [out.hidratacion] : []), ...out.descanso, ...out.ejercicio, ...out.otros, { color: out.peso.color, texto: '' }]
+  const todas = [...out.signos, ...out.constantes, ...out.boca, ...(out.orina ? [out.orina] : []), ...(out.preventivos ? [out.preventivos.linea] : []), ...(out.suplementos ? [out.suplementos.linea] : []), ...(out.deposiciones ? [out.deposiciones] : []), ...out.nutricion, ...(out.hidratacion ? [out.hidratacion] : []), ...out.descanso, ...out.ejercicio, ...out.otros, { color: out.peso.color, texto: '' }]
   if (out.proteina) todas.push({ color: out.proteina.color, texto: '' }, ...out.proteina.tomas.map((t) => ({ color: t.color, texto: '' })))
   out.rojos = todas.filter((l) => l.color === 'rojo').length
   out.naranjas = todas.filter((l) => l.color === 'naranja').length
@@ -506,6 +554,7 @@ export function avisoParte(p: Parte): { title: string; body: string } {
   lineas.push(presentes.length ? presentes.map((s) => `${PUNTO[s.color]} ${s.texto}`).join('\n') : '🟢 Sin signos ni síntomas')
   const dadas = p.rescate.filter((r) => r.estado === 'dada')
   lineas.push(dadas.length ? `💊 Rescate: ${dadas.map((r) => `${r.nombre}${r.veces > 1 ? ` ×${r.veces}` : ''}`).join(', ')}` : '💊 Sin medicación de rescate')
+  lineas.push(...lineasSuplementos(p.suplementos))
   const nut: string[] = []
   if (p.proteina) nut.push(`${PUNTO[p.proteina.color]} Proteína ${p.proteina.total} g`)
   if (p.hidratacion && p.hidratacion.color !== 'gris') nut.push(`${PUNTO[p.hidratacion.color]} Líquidos ${p.hidratacion.texto.replace(/ de .*/, '')}`)
@@ -521,6 +570,19 @@ export function avisoParte(p: Parte): { title: string; body: string } {
   if (ejSesion || ejAlerta.length) lineas.push([ejSesion ? `🏃 ${ejSesion.texto}` : '', ...ejAlerta.map((l) => `${PUNTO[l.color]} ${l.texto}`)].filter(Boolean).join('\n'))
   if (p.sinRellenar.length) lineas.push(`⚪ Sin rellenar: ${p.sinRellenar.join(', ')}`)
   return { title, body: lineas.join('\n') }
+}
+
+const fs = (xs: SupFila[], motivo = false) => xs.map((x) => `${x.nombre} (${x.momento}${motivo && x.motivo ? ` · ${x.motivo}` : ''})`).join(', ')
+/** 0.63.0 · Suplementos en texto (aviso al móvil y Telegram): la línea de resumen y, debajo, cuáles no se dieron,
+ *  cuáles no precisaba y cuáles quedaron sin marcar. */
+export function lineasSuplementos(s: SuplementosParte | null): string[] {
+  if (!s) return []
+  return [
+    `${PUNTO[s.linea.color]} 💊 ${s.linea.texto}`,
+    s.noDadas.length ? `   ✗ No se dio: ${fs(s.noDadas, true)}` : '',
+    s.noPrecisa.length ? `   – No precisa: ${fs(s.noPrecisa)}` : '',
+    s.sinMarcar.length ? `   ⚪ Sin marcar: ${fs(s.sinMarcar)}` : '',
+  ].filter(Boolean)
 }
 
 /** 0.56.0 · Parte completo en texto (para Telegram, que admite mensajes largos): todos los bloques, línea a línea. */
@@ -541,6 +603,7 @@ export function textoParte(p: Parte): string {
     bloque('🩺 Signos y síntomas', [...p.signos, ...(p.deposiciones ? [p.deposiciones] : []), ...(p.orina ? [p.orina] : [])]),
     p.preventivos ? bloque('🧴 Cuidados preventivos', [p.preventivos.linea]) : '',
     res.length ? `\n💊 Medicación de rescate\n${res.join('\n')}` : '',
+    p.suplementos ? `\n🌿 Suplementos\n${lineasSuplementos(p.suplementos).join('\n')}` : '',
     bloque('🍽 Nutrición', [...p.nutricion, ...prot]),
     p.hidratacion ? bloque('💧 Hidratación', [p.hidratacion]) : '',
     bloque('😴 Energía y descanso', p.descanso),

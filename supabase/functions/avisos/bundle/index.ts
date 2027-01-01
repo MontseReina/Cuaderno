@@ -3963,6 +3963,7 @@ function buildParte(date, data) {
 		deposiciones: null,
 		rescate: [],
 		rescatesNausea: [],
+		suplementos: null,
 		nutricion: [],
 		proteina: null,
 		hidratacion: null,
@@ -4265,6 +4266,60 @@ function buildParte(date, data) {
 		});
 	}
 	out.rescatesNausea = (log.extra?.nausea?.rescates ?? []).map((x) => `${x.med}${x.time ? ` a las ${hora(x.time)}` : ""}${x.efecto ? ` (${x.efecto === "si" ? "funcionó" : x.efecto === "algo" ? "funcionó algo" : "no funcionó"})` : ""}`);
+	{
+		const ventana = trafficWindow(cycleContext(data.cycles, date), date);
+		const dow = (/* @__PURE__ */ new Date(date + "T12:00")).getDay();
+		const ses = sesionesTratamiento(data.patient?.protocol_start, data.cycles).filter((x) => x.kind !== "cirugia");
+		const diaQuimio = modo === "quimio" || ses.some((x) => x.date > date && x.date <= addDays(date, 2));
+		const esRescate = (n) => RESCATE.some((r) => r.re.test(n));
+		const sup = {
+			previstas: 0,
+			dadas: 0,
+			noDadas: [],
+			noPrecisa: [],
+			sinMarcar: [],
+			linea: {
+				color: "gris",
+				texto: ""
+			},
+			diaQuimio
+		};
+		for (const pr of data.products) {
+			if (pr.block !== "sup_ciclo" && pr.block !== "sup_fuera") continue;
+			if (!vigente(pr, date) || !pr.moments?.length || pr.condition || esRescate(pr.name)) continue;
+			if (pr.weekdays?.length && !pr.weekdays.includes(dow)) continue;
+			if (afterChemoGate(pr, data.cycles, date)?.waiting) continue;
+			if (ventana && pr.traffic?.[ventana] === "rojo") continue;
+			if (diaQuimio && pr.block === "sup_fuera") continue;
+			for (const m of pr.moments) {
+				const it = intakesDia.find((i) => i.product_id === pr.id && i.moment === m);
+				const fila = {
+					nombre: pr.name,
+					momento: MOMENTO[m] ?? m
+				};
+				if (it?.status === "no_precisa") {
+					sup.noPrecisa.push(fila);
+					continue;
+				}
+				sup.previstas++;
+				if (it?.status === "dada" || it?.status == null && it?.taken) sup.dadas++;
+				else if (it?.status === "no_dada") sup.noDadas.push({
+					...fila,
+					motivo: it.reason || void 0
+				});
+				else sup.sinMarcar.push(fila);
+			}
+		}
+		if (sup.previstas || sup.noPrecisa.length) {
+			const pctD = sup.previstas ? Math.round(sup.dadas / sup.previstas * 100) : 100;
+			sup.linea = {
+				color: !sup.previstas ? "verde" : sup.dadas === sup.previstas ? "verde" : pctD >= 80 ? "naranja" : "rojo",
+				texto: sup.previstas ? `Suplementos: ${sup.dadas} de ${sup.previstas} tomas dadas (${pctD} %)` : "Suplementos: ninguna toma prevista",
+				detalle: [sup.noPrecisa.length ? `${sup.noPrecisa.length} no precisa` : "", diaQuimio ? "día de quimio: solo los «en ciclo»" : ""].filter(Boolean).join(" · ") || void 0
+			};
+			out.suplementos = sup;
+		}
+	}
 	const ay = fastingHours(log, vispera);
 	if (ay == null) out.nutricion.push({
 		color: "gris",
@@ -4521,6 +4576,7 @@ function buildParte(date, data) {
 		...out.boca,
 		...out.orina ? [out.orina] : [],
 		...out.preventivos ? [out.preventivos.linea] : [],
+		...out.suplementos ? [out.suplementos.linea] : [],
 		...out.deposiciones ? [out.deposiciones] : [],
 		...out.nutricion,
 		...out.hidratacion ? [out.hidratacion] : [],
@@ -4564,6 +4620,7 @@ function avisoParte(p) {
 	lineas.push(presentes.length ? presentes.map((s) => `${PUNTO[s.color]} ${s.texto}`).join("\n") : "🟢 Sin signos ni síntomas");
 	const dadas = p.rescate.filter((r) => r.estado === "dada");
 	lineas.push(dadas.length ? `💊 Rescate: ${dadas.map((r) => `${r.nombre}${r.veces > 1 ? ` ×${r.veces}` : ""}`).join(", ")}` : "💊 Sin medicación de rescate");
+	lineas.push(...lineasSuplementos(p.suplementos));
 	const nut = [];
 	if (p.proteina) nut.push(`${PUNTO[p.proteina.color]} Proteína ${p.proteina.total} g`);
 	if (p.hidratacion && p.hidratacion.color !== "gris") nut.push(`${PUNTO[p.hidratacion.color]} Líquidos ${p.hidratacion.texto.replace(/ de .*/, "")}`);
@@ -4582,6 +4639,18 @@ function avisoParte(p) {
 		title,
 		body: lineas.join("\n")
 	};
+}
+const fs = (xs, motivo = false) => xs.map((x) => `${x.nombre} (${x.momento}${motivo && x.motivo ? ` · ${x.motivo}` : ""})`).join(", ");
+/** 0.63.0 · Suplementos en texto (aviso al móvil y Telegram): la línea de resumen y, debajo, cuáles no se dieron,
+*  cuáles no precisaba y cuáles quedaron sin marcar. */
+function lineasSuplementos(s) {
+	if (!s) return [];
+	return [
+		`${PUNTO[s.linea.color]} 💊 ${s.linea.texto}`,
+		s.noDadas.length ? `   ✗ No se dio: ${fs(s.noDadas, true)}` : "",
+		s.noPrecisa.length ? `   – No precisa: ${fs(s.noPrecisa)}` : "",
+		s.sinMarcar.length ? `   ⚪ Sin marcar: ${fs(s.sinMarcar)}` : ""
+	].filter(Boolean);
 }
 /** 0.56.0 · Parte completo en texto (para Telegram, que admite mensajes largos): todos los bloques, línea a línea. */
 function textoParte(p) {
@@ -4623,6 +4692,7 @@ function textoParte(p) {
 		]),
 		p.preventivos ? bloque("🧴 Cuidados preventivos", [p.preventivos.linea]) : "",
 		res.length ? `\n💊 Medicación de rescate\n${res.join("\n")}` : "",
+		p.suplementos ? `\n🌿 Suplementos\n${lineasSuplementos(p.suplementos).join("\n")}` : "",
 		bloque("🍽 Nutrición", [...p.nutricion, ...prot]),
 		p.hidratacion ? bloque("💧 Hidratación", [p.hidratacion]) : "",
 		bloque("😴 Energía y descanso", p.descanso),
