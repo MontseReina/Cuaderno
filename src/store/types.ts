@@ -226,6 +226,10 @@ export interface DailyExtra {
   vomits?: VomitEpisode[]
   /** No retiene ni líquidos (criterio de vómitos intensos). */
   vomit_no_liquids?: boolean
+  /** 0.65.0 · Ingreso: sueros + perfusión de las últimas 24 h (ml), dato de la mañana. La orina va en `urine_ml`. */
+  iv_ml?: number | null
+  /** 0.65.0 · De dónde salen sueros y orina de 24 h. */
+  liq_src?: 'enfermeria' | 'familia' | null
   /** Medidas que hoy no se han podido obtener (no es que falten por no apuntarlas). */
   not_measured?: Partial<Record<'temp' | 'urine' | 'urine_ml' | 'urine_ph', boolean>>
   /** Constantes por momento del día: temperatura y tensión arterial. */

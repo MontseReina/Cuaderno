@@ -37,6 +37,7 @@ import {
   pendientesDelDia, tomasHechas, tomasMetaDelDia,
 } from './avisos'
 import { desviacionPeso, pesoDePartida, textoDesviacion, type DesviacionPeso } from './pesoControl'
+import { pesoIngreso, textoIngreso, type PesoIngreso } from './liquidos'
 import { finDe, fastingHours, totalFluids } from './nutrition'
 import { proteinaDia, DIA_MIN, DIA_MAX, META_PRINCIPAL, PROTEINA_DESDE } from './proteina'
 import { menuDelDia } from './menu'
@@ -96,6 +97,8 @@ export interface PesoParte {
   ultimas: { d: string; kg: number }[]
   /** 0.62.0 · Desviación frente al peso de referencia (23,8 kg) y margen hasta el límite del 5 %. */
   ref: DesviacionPeso | null
+  /** 0.65.0 · Ingresado: peso real estimado, líquido apartado y balance de líquidos desde el ingreso. */
+  ingreso?: PesoIngreso | null
 }
 export interface ProtFila { label: string; g: number; color: Color; registrada: boolean }
 
@@ -160,26 +163,30 @@ export function pesoDelParte(date: string, data: Pick<DatosParte, 'logs' | 'weig
   // Una pesada por día (la última apuntada de ese día).
   const porDia = [...new Map(pesos.map((p) => [p.d, p])).values()]
   const ult = porDia[porDia.length - 1]
-  if (!ult) return { color: 'naranja', kg: null, fecha: null, delDia: false, dias: null, dif: null, antFecha: null, bascula: null, otraBascula: false, ultimas: [], ref: null }
+  const ing = pesoIngreso(date, data.logs, data.weights)
+  if (!ult) return { color: 'naranja', kg: null, fecha: null, delDia: false, dias: null, dif: null, antFecha: null, bascula: null, otraBascula: false, ultimas: [], ref: null, ingreso: ing }
   const ant = porDia[porDia.length - 2]
   const delDia = ult.d === date
   const dias = Math.round((new Date(date + 'T12:00').getTime() - new Date(ult.d + 'T12:00').getTime()) / 86400000)
   const dif = ant ? Math.round((ult.kg - ant.kg) * 100) / 100 : null
   const baja = ant && dif != null && (dif / ant.kg) * 100 <= -2
-  const ref = desviacionPeso(ult.kg, pesoDePartida(data.weights, date).kg)
+  // 0.65.0 · Ingresado: el % se cuenta con el peso real estimado, no con la báscula (que sube por los sueros).
+  const real = ing?.real != null && ing.bascula?.fecha === ult.d ? ing.real : ult.kg
+  const ref = desviacionPeso(real, pesoDePartida(data.weights, date).kg)
   return {
     color: ref.color === 'rojo' ? 'rojo' : ref.color === 'naranja' || baja || dias >= DIAS_SIN_PESO ? 'naranja' : delDia ? 'verde' : 'gris',
     ref,
     kg: ult.kg, fecha: ult.d, delDia, dias, dif, antFecha: ant?.d ?? null,
     bascula: BASCULA[ult.src] ?? null, otraBascula: !!ant && ant.src !== ult.src,
     ultimas: porDia.slice(-5).map((p) => ({ d: p.d, kg: p.kg })),
+    ingreso: ing,
   }
 }
 export const AVISO_SIN_PESO = '👉 Pregunta a Estefanía por el peso: ese día no se apuntó'
 const signo = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${es(Math.abs(n), 2)}`
 const diaMes = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`
 /** Peso en texto: [línea principal, línea de detalle, últimas pesadas]. Lo usan el aviso, Telegram y la pantalla. */
-export function textoPeso(w: PesoParte): { principal: string; detalle: string; ultimas: string; aviso: string; ref: string } {
+export function textoPeso(w: PesoParte): { principal: string; detalle: string; ultimas: string; aviso: string; ref: string; liquidos?: string[] } {
   // 0.61.1 · Si ese día no hay peso apuntado, recordatorio de preguntar (pedido de Montserrate, 28/12/2026).
   const aviso = w.delDia ? '' : AVISO_SIN_PESO
   if (w.kg == null) return { principal: 'PESO: sin ninguna pesada apuntada', detalle: '', ultimas: '', aviso, ref: '' }
@@ -190,7 +197,8 @@ export function textoPeso(w: PesoParte): { principal: string; detalle: string; u
     w.bascula ?? '',
     w.otraBascula && w.dif != null ? 'básculas distintas: la diferencia no es fiable' : '',
   ].filter(Boolean).join(' · ')
-  return { principal, detalle: det, aviso, ref: w.ref ? textoDesviacion(w.ref) : '', ultimas: w.ultimas.length > 1 ? w.ultimas.map((p) => `${es(p.kg, 2)} (${diaMes(p.d)})`).join(' → ') : '' }
+  const ti = w.ingreso ? textoIngreso(w.ingreso) : null
+  return { principal, detalle: det, aviso, ref: w.ref ? (ti?.peso ? 'Con el peso real: ' : '') + textoDesviacion(w.ref) : '', liquidos: ti ? [ti.peso, ti.balance, ti.dia, ti.falta].filter(Boolean) : [], ultimas: w.ultimas.length > 1 ? w.ultimas.map((p) => `${es(p.kg, 2)} (${diaMes(p.d)})`).join(' → ') : '' }
 }
 
 export function buildParte(date: string, data: DatosParte): Parte {
@@ -545,7 +553,7 @@ export function avisoParte(p: Parte): { title: string; body: string } {
   // 0.61.0 · El peso es lo primero: va en el título (lo que más grande se ve en el móvil) y en la primera línea.
   const tp = textoPeso(p.peso)
   const title = `${p.peso.kg != null ? `⚖️ ${es(p.peso.kg, 2)} kg${p.peso.delDia ? '' : ` (${diaMes(p.peso.fecha!)})`} · ` : ''}Parte del ${fechaCorta(p.date)} 🌅`
-  const lineaPeso = `⚖️ ${tp.principal}${tp.ref ? `\n${PUNTO[p.peso.ref!.color]} ${tp.ref}` : ''}${tp.aviso ? `\n${tp.aviso}` : ''}${tp.detalle ? `\n   ${tp.detalle}` : ''}`
+  const lineaPeso = `⚖️ ${tp.principal}${tp.ref ? `\n${PUNTO[p.peso.ref!.color]} ${tp.ref}` : ''}${tp.liquidos?.length ? `\n💧 ${tp.liquidos.join('\n💧 ')}` : ''}${tp.aviso ? `\n${tp.aviso}` : ''}${tp.detalle ? `\n   ${tp.detalle}` : ''}`
   if (p.sinDatos) return { title, body: `${lineaPeso}\nAyer no se registró nada en Huma.` }
   const lineas: string[] = [lineaPeso]
   const BOCA_CUIDADO = /^Boca revisada|^Revisión de boca|^Boca no revisada/
@@ -589,7 +597,7 @@ export function lineasSuplementos(s: SuplementosParte | null): string[] {
 export function textoParte(p: Parte): string {
   const tp = textoPeso(p.peso)
   // 0.61.0 · El peso abre el mensaje, separado del resto.
-  const t = `⚖️ ${tp.principal}\n${[tp.ref ? `${PUNTO[p.peso.ref!.color]} ${tp.ref}` : '', tp.aviso, tp.detalle ? `${PUNTO[p.peso.color]} ${tp.detalle}` : '', tp.ultimas ? `Últimas pesadas: ${tp.ultimas}` : ''].filter(Boolean).join('\n')}\n━━━━━━━━━━━━\nHuma · Parte del ${fechaLarga(p.date)} 🌅`.replace(/\n\n/g, '\n')
+  const t = `⚖️ ${tp.principal}\n${[tp.ref ? `${PUNTO[p.peso.ref!.color]} ${tp.ref}` : '', ...(tp.liquidos ?? []).map((x) => `💧 ${x}`), tp.aviso, tp.detalle ? `${PUNTO[p.peso.color]} ${tp.detalle}` : '', tp.ultimas ? `Últimas pesadas: ${tp.ultimas}` : ''].filter(Boolean).join('\n')}\n━━━━━━━━━━━━\nHuma · Parte del ${fechaLarga(p.date)} 🌅`.replace(/\n\n/g, '\n')
   if (p.sinDatos) return `${t}\n\nAyer no se registró nada en Huma.`
   const l = (x: Linea) => `${PUNTO[x.color]} ${x.texto}${x.detalle ? ` · ${x.detalle}` : ''}`
   const bloque = (titulo: string, xs: Linea[]) => (xs.length ? `\n${titulo}\n${xs.map(l).join('\n')}` : '')

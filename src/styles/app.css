@@ -967,3 +967,43 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .pend-respuesta { background: #f3f7f7; border-radius: 8px; padding: .5rem .6rem; margin: .35rem 0; }
 .pend-respuesta-rotulo { font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--green); }
 .pend .meta { color: var(--muted); font-size: .85rem; }
+/* 0.65.0 · Tarjeta del peso pequeña y desplegable, con líquidos del ingreso */
+.pz { margin-top: .7rem; border: 2px solid var(--line); display: grid; gap: .4rem; padding: .6rem .75rem; }
+.pz.pz-verde { border-color: #3F6E78; }
+.pz.pz-naranja { border-color: #d99a2b; }
+.pz.pz-rojo { border-color: #b8433a; background: #fbe9e6; }
+.pz-cab { display: flex; align-items: center; gap: .5rem; }
+.pz-tit { font-size: .78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.pz-kg { font-size: 1.35rem; font-weight: 800; }
+.pz-cuando { font-size: .8rem; color: var(--muted); flex: 1; }
+.pz-flecha { width: 44px; height: 44px; margin: -8px -8px -8px 0; border: 0; background: none; font-size: 1rem; color: var(--primary); cursor: pointer; }
+.pz-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.pz-chip { display: inline-flex; align-items: center; gap: .3rem; border-radius: 999px; padding: .2rem .65rem; font-size: .8rem; font-weight: 700; background: #f3efe6; color: var(--primary); border: 0; font-family: inherit; }
+.pz-chip-agua { background: #e3eef0; color: #24434a; }
+.pz-chip-verde { background: #e3eef0; color: #24434a; }
+.pz-chip-naranja { background: #fbeccc; color: #6b4a0c; }
+.pz-chip-rojo { background: #f7dcd8; color: #7a2119; }
+.pz-chip-falta { background: #fff; border: 2px solid #d99a2b; color: #6b4a0c; cursor: pointer; min-height: 32px; }
+.pz-quien { font-size: .75rem; color: #5d6258; }
+.pz-cuerpo { display: grid; gap: .7rem; border-top: 1px solid var(--line); padding-top: .6rem; }
+.pz-caja { border-radius: 10px; padding: .6rem .7rem; display: grid; gap: .3rem; }
+.pz-caja-cuenta { background: #f3efe6; }
+.pz-caja-agua { background: #e3eef0; color: #24434a; }
+.pz-caja-tit { font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--primary); margin-bottom: .15rem; }
+.pz-caja-agua .pz-caja-tit { color: #24434a; }
+.pz-grande { font-size: 1.5rem; font-weight: 800; }
+.pz-dif { font-weight: 700; color: #3F6E78; }
+.pz-dias { display: grid; gap: .15rem; font-size: .8rem; }
+.pz-dia { display: grid; grid-template-columns: 2.6rem 1fr auto; gap: .4rem; }
+.pz-pesada { display: grid; grid-template-columns: 2.8rem 3.2rem 1fr; gap: .4rem; align-items: baseline; padding: .4rem 0; border-top: 1px solid var(--line); font-size: .9rem; }
+.pz-pesada-info { font-size: .75rem; color: #5d6258; }
+.pz-pesada-info em { font-style: normal; font-weight: 700; color: #24434a; }
+.pz-form { display: grid; gap: .5rem; }
+.pz-fila { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.pz-fila input { width: 6.5rem; font-size: 1.2rem; font-weight: 700; text-align: center; }
+.pz-botones { display: flex; gap: .25rem; flex-wrap: wrap; }
+.pz-pregunta { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; font-size: .85rem; font-weight: 700; }
+.pz-check { display: flex; gap: .4rem; align-items: center; font-size: .8rem; }
+.pz-liq-campos { display: grid; grid-template-columns: 1fr 6rem; gap: .4rem .5rem; align-items: center; font-size: .85rem; }
+.pz-liq-campos input { font-size: 1.1rem; font-weight: 700; text-align: center; }
+.parte-peso-liq { font-size: .9rem; margin-top: .2rem; }

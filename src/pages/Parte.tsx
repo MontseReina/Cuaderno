@@ -64,6 +64,8 @@ export default function Parte() {
         {p.peso.kg == null && <div className="small">Sin ninguna pesada apuntada</div>}
         {p.peso.kg != null && !p.peso.delDia && <div className="parte-peso-aviso">Ese día no se pesó · última pesada: {fechaLarga(p.peso.fecha!)} (hace {p.peso.dias} {p.peso.dias === 1 ? 'día' : 'días'})</div>}
         {tp.ref && <div className="parte-peso-ref">{tp.ref}</div>}
+        {/* 0.65.0 · Ingresado: peso real estimado y balance de líquidos desde el ingreso. */}
+        {tp.liquidos?.map((x, i) => <div key={i} className="parte-peso-liq">💧 {x}</div>)}
         {tp.aviso && <div className="parte-peso-pregunta">{tp.aviso}</div>}
         {tp.detalle && <div className="small">{tp.detalle.split(' · ').filter((x) => !x.startsWith('ese día no se pesó') && !x.startsWith('última pesada')).join(' · ')}</div>}
         {tp.ultimas && <div className="muted small">Últimas pesadas: {tp.ultimas}</div>}
