@@ -47,11 +47,12 @@ export interface PesoIngreso {
 const r2 = (n: number) => Math.round(n * 100) / 100
 const enIngreso = (l?: DailyLog) => l?.location === 'ingreso'
 
-/** Primer día del ingreso en curso en `date` (null si ese día no está ingresado). El día `date` puede no tener registro todavía. */
+/** Primer día del ingreso en curso en `date` (null si ese día no está ingresado). El día `date` puede no tener registro (o «dónde está») todavía. */
 export function inicioIngreso(date: string, logs: DailyLog[]): string | null {
   const byDate = new Map(logs.filter((l) => !l.deleted_at).map((l) => [l.date, l]))
   let d = date
-  if (!byDate.has(d)) { if (!enIngreso(byDate.get(addDays(d, -1)))) return null; d = addDays(d, -1) }
+  // Hoy todavía sin registro o sin «dónde está» marcado: vale lo del día anterior.
+  if (!byDate.get(d)?.location) { if (!enIngreso(byDate.get(addDays(d, -1)))) return null; d = addDays(d, -1) }
   if (!enIngreso(byDate.get(d))) return null
   while (enIngreso(byDate.get(addDays(d, -1)))) d = addDays(d, -1)
   return d
