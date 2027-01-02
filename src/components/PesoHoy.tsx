@@ -131,7 +131,7 @@ export default function PesoHoy({ today, enHospital }: { today: string; enHospit
       {r && (
         <div className="pz-chips">
           {liq != null && liq > 0 && <span className="pz-chip pz-chip-agua">💧 +{es(liq)} kg de sueros · no cuenta</span>}
-          <span className={'pz-chip pz-chip-' + r.color}>{real != null && liq ? `Cuenta ${es(real)} kg · ` : ''}{r.difKg < 0 ? `−${es(-r.pct, 1)} %` : r.difKg > 0 ? `+${es(r.pct, 1)} %` : '0 %'} desde la partida</span>
+          <span className={'pz-chip ' + (r.difKg < 0 ? 'pz-chip-pierde' : 'pz-chip-gana')}>{real != null && liq ? `Cuenta ${es(real)} kg · ` : ''}{r.difKg < 0 ? `−${es(-r.pct, 1)} %` : r.difKg > 0 ? `+${es(r.pct, 1)} %` : '0 %'} desde la partida</span>
           {faltaLiqHoy && <button type="button" className="pz-chip pz-chip-falta" onClick={() => { setAbierta(true); abrirLiq() }}>💧 Faltan sueros y orina de hoy</button>}
         </div>
       )}
@@ -145,7 +145,7 @@ export default function PesoHoy({ today, enHospital }: { today: string; enHospit
           {r && (
             <div className="pz-caja pz-caja-cuenta">
               <div className="pz-caja-tit">Peso que cuenta</div>
-              <div><strong className="pz-grande">{es(real ?? w.kg!)} kg</strong> <span className="pz-dif">{r.difKg < 0 ? '−' : r.difKg > 0 ? '+' : '±'}{es(Math.abs(r.difKg))} kg · {r.difKg < 0 ? '−' : r.difKg > 0 ? '+' : '±'}{es(Math.abs(r.pct), 1)} %</span></div>
+              <div><strong className="pz-grande">{es(real ?? w.kg!)} kg</strong> <span className={'pz-dif ' + (r.difKg < 0 ? 'pz-pierde' : 'pz-gana')}>{r.difKg < 0 ? '−' : r.difKg > 0 ? '+' : '±'}{es(Math.abs(r.difKg))} kg · {r.difKg < 0 ? '−' : r.difKg > 0 ? '+' : '±'}{es(Math.abs(r.pct), 1)} %</span></div>
               <div className="small">Frente a la partida del {diaMes(partida.fecha)} ({es(r.refKg)} kg). Quedan {es(Math.max(r.margenKg, 0))} kg hasta el límite del {PESO_PERDIDA_MAX_PCT} % ({es(r.limiteKg)} kg).</div>
             </div>
           )}

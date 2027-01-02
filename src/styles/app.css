@@ -1007,3 +1007,8 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .pz-liq-campos { display: grid; grid-template-columns: 1fr 6rem; gap: .4rem .5rem; align-items: center; font-size: .85rem; }
 .pz-liq-campos input { font-size: 1.1rem; font-weight: 700; text-align: center; }
 .parte-peso-liq { font-size: .9rem; margin-top: .2rem; }
+/* 0.65.1 · Pérdida en rojo y subida en verde (pedido de Montserrate, 02/01/2027) */
+.pz-chip.pz-chip-pierde { background: #f7dcd8; color: #8a1f15; }
+.pz-chip.pz-chip-gana { background: #dcefdc; color: #1f5e24; }
+.pz-dif.pz-pierde { color: #a8291d; }
+.pz-dif.pz-gana { color: #2a7a31; }
