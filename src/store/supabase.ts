@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { Cache, type Backend, type Row } from './store'
-import { OPTIONAL_TABLES, TABLE_NAMES, type TableName } from './types'
+import { OPTIONAL_TABLES, TABLE_NAMES, TODO_NUEVAS, type TableName } from './types'
 
 /** Backend real: PostgreSQL en Supabase con tiempo real y acceso por invitación. */
 export class SupabaseBackend implements Backend {
@@ -11,6 +11,8 @@ export class SupabaseBackend implements Backend {
   private userName = ''
   /** Tablas opcionales que todavía no existen en la base de datos (falta ejecutar su SQL). */
   faltan = new Set<TableName>()
+  /** 0.64.0 · true si al guardar un pendiente el servidor no conocía las columnas nuevas. */
+  faltanColumnasTodos = false
 
   constructor(url: string, anonKey: string) {
     this.client = createClient(url, anonKey)
@@ -80,7 +82,15 @@ export class SupabaseBackend implements Backend {
   }
   async upsert<T extends TableName>(table: T, row: Row<T>) {
     this.cache.put(table, row) // optimista
-    const { error } = await this.client.from(table).upsert(row as never)
+    let { error } = await this.client.from(table).upsert(row as never)
+    // 0.64.0: si todavía no se ha ejecutado migracion-v064-pendientes.sql, el pendiente se guarda sin las columnas nuevas
+    // (profesional, respuesta…) para que lo de siempre no deje de funcionar.
+    if (error && table === 'todos' && /column|schema cache/i.test(error.message)) {
+      const viejo = { ...(row as unknown as Record<string, unknown>) }
+      for (const k of TODO_NUEVAS) delete viejo[k]
+      ;({ error } = await this.client.from(table).upsert(viejo as never))
+      if (!error) this.faltanColumnasTodos = true
+    }
     if (error) {
       console.error('Error guardando en', table, error.message)
       await this.load(table)

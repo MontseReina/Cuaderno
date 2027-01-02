@@ -506,7 +506,19 @@ export interface Todo extends BaseRow {
   done_at?: string | null
   done_by?: string | null
   notes?: string
+  /** 0.64.0 · A qué profesional se le consulta (opcional). Con profesional, la respuesta se ve también en «Pautas». */
+  professional?: Professional | null
+  /** 0.64.0 · Día en que se trasladó al profesional: mientras siga pendiente, está «esperando respuesta». */
+  waiting_since?: string | null
+  /** 0.64.0 · La respuesta o el resultado, quién lo dijo y cuándo. */
+  answer?: string | null
+  answered_by?: string | null
+  answered_at?: string | null
+  /** 0.64.0 · Pregunta de «Preguntas al equipo» de la que sale este pendiente («Pasar a pendiente»). */
+  question_id?: string | null
 }
+/** Columnas de `todos` añadidas en la 0.64.0 (migracion-v064-pendientes.sql). */
+export const TODO_NUEVAS = ['professional', 'waiting_since', 'answer', 'answered_by', 'answered_at', 'question_id'] as const
 
 export const PROFESSIONALS = [
   'Oncología tradicional', 'Oncología integrativa', 'Nutricionista', 'Psicóloga',

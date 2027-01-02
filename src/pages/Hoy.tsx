@@ -42,8 +42,10 @@ export default function Hoy() {
   // Solo lo que toca hacer hoy (o lo que se quedó atrás). El resto está en Pendientes.
   const todoDate = (t: { do_date?: string | null; due_date?: string | null }) => t.do_date ?? t.due_date ?? null
   const forMe = (t: { assignees: string[] }) => t.assignees.includes(me) || t.assignees.length === 0
-  const late = todos.filter((t) => { const d = todoDate(t); return !!d && d < today }).sort((a, b) => (todoDate(a) ?? '').localeCompare(todoDate(b) ?? ''))
-  const hoy = todos.filter((t) => todoDate(t) === today)
+  // 0.64.0: lo que está «esperando respuesta» no sale como tarea de hoy ni atrasada; solo una línea de resumen.
+  const enEspera = todos.filter((t) => !!t.waiting_since)
+  const late = todos.filter((t) => { const d = todoDate(t); return !t.waiting_since && !!d && d < today }).sort((a, b) => (todoDate(a) ?? '').localeCompare(todoDate(b) ?? ''))
+  const hoy = todos.filter((t) => !t.waiting_since && todoDate(t) === today)
   const todayList = [...late, ...hoy]
   const resto = todos.length - todayList.length
   const dressingDue = patient?.catheter_last_dressing && patient.catheter_dressing_days
@@ -123,6 +125,11 @@ export default function Hoy() {
             late={todoDate(t)! < today}
           />
         ))}
+        {enEspera.length > 0 && (
+          <div className="small" style={{ paddingTop: '.4rem' }}>
+            <Link to="/pendientes">⏳ {enEspera.length} esperando respuesta</Link>
+          </div>
+        )}
         {resto > 0 && (
           <div className="muted small" style={{ paddingTop: '.4rem' }}>
             <Link to="/pendientes">Ver todos los pendientes ({todos.length})</Link>

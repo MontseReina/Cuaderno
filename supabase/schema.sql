@@ -329,3 +329,11 @@ alter table patients add column if not exists surgery_to date;
 -- v0.45.0 (10/11/2026): analítica de control del ciclo (hora de extracción y última comida antes → ¿glucemia en ayunas?)
 alter table cycles add column if not exists lab_draw_at timestamptz;
 alter table cycles add column if not exists lab_last_meal_at timestamptz;
+
+-- v0.64.0 (02/01/2027): pendientes con profesional, «esperando respuesta» y respuesta (migracion-v064-pendientes.sql)
+alter table todos add column if not exists professional text;
+alter table todos add column if not exists waiting_since date;
+alter table todos add column if not exists answer text;
+alter table todos add column if not exists answered_by text;
+alter table todos add column if not exists answered_at date;
+alter table todos add column if not exists question_id uuid;

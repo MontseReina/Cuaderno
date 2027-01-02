@@ -26,9 +26,10 @@ export default function Seguimiento() {
   const logs = useRows('daily_logs')
   const todos = useRows('todos', (t) => t.status === 'pendiente')
   const events = useRows('calendar_events', (e) => e.status === 'previsto')
-  const pautas = entradasVigentes(useRows('guidelines'), useRows('questions'))
+  const pautas = entradasVigentes(useRows('guidelines'), useRows('questions'), useRows('todos'))
   const byDate = new Map(logs.map((l) => [l.date, l]))
-  const atrasados = todos.filter((t) => { const d = t.do_date ?? t.due_date; return !!d && d < today }).length
+  const atrasados = todos.filter((t) => { const d = t.do_date ?? t.due_date; return !t.waiting_since && !!d && d < today }).length
+  const enEspera = todos.filter((t) => !!t.waiting_since).length
   const proximas = events.filter((e) => {
     const diff = new Date(e.start_at).getTime() - Date.now()
     return diff > -3600000 && diff < 48 * 3600000
@@ -42,7 +43,7 @@ export default function Seguimiento() {
     return { d, level: l ? dailyTraffic(l, p, c, symptomsForToday(c, diagnoses)).level : '' }
   })
 
-  const txtPendientes = todos.length ? `${todos.length} tarea${todos.length > 1 ? 's' : ''}${atrasados ? `, ${atrasados} atrasada${atrasados > 1 ? 's' : ''}` : ''}` : 'Nada pendiente'
+  const txtPendientes = todos.length ? `${todos.length} tarea${todos.length > 1 ? 's' : ''}${atrasados ? `, ${atrasados} atrasada${atrasados > 1 ? 's' : ''}` : ''}${enEspera ? `, ${enEspera} esperando respuesta` : ''}` : 'Nada pendiente'
   const txtCitas = proximas ? `${proximas} cita${proximas > 1 ? 's' : ''} en 48 h` : 'Sin citas en 48 h'
   const txtPautas = pautas.length ? `${pautas.length} vigente${pautas.length > 1 ? 's' : ''} · la última del ${fmtCorta(pautas[0].date)}` : 'Respuestas, emails y sesiones con los profesionales'
   const desc = (l: { to: string; desc: string }) => (l.to === '/pendientes' ? txtPendientes : l.to === '/calendario' ? txtCitas : l.to === '/pautas' ? txtPautas : l.desc)

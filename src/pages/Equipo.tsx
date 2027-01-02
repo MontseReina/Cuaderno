@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { backend, currentPatientId, remove, save, useRows } from '../store'
 import { GUIDELINE_SOURCES, type Professional, type Question } from '../store/types'
 import { PILLARS, PROFESSIONALS, SYMPTOMS, SEVERITY_LABELS, DRUG_LABELS } from '../domain/catalogs'
@@ -7,6 +7,7 @@ import { addDays, fmtDate, todayStr } from '../domain/dates'
 import { cycleContext } from '../domain/cycle'
 import { meanIntake } from '../domain/nutrition'
 import { Field, Section } from '../components/ui'
+import { knownUsers } from '../domain/users'
 import { confirmar } from '../components/Confirmar'
 import { diaTratamiento } from '../domain/diaTratamiento'
 
@@ -65,11 +66,27 @@ function QuestionItem({ q }: { q: Question }) {
   const [texto, setTexto] = useState(q.question)
   const [pilar, setPilar] = useState(q.pillar ?? '')
   const [profesional, setProfesional] = useState<Professional>(q.professional)
+  // 0.64.0 · «Pasar a pendiente»: la pregunta la lleva alguien de la familia y sale en «Hoy». La respuesta que se escriba
+  // en el pendiente queda aquí también.
+  const navigate = useNavigate()
+  const pendiente = useRows('todos', (t) => t.question_id === q.id)[0]
+  const quien = pendiente?.assignees.map((u) => knownUsers().find((x) => x.id === u)?.name ?? 'alguien').join(', ')
+  const pasarAPendiente = async () => {
+    const t = await save('todos', { patient_id: currentPatientId(), title: q.question, professional: q.professional, pillar: q.pillar, question_id: q.id, assignees: [], priority: 'normal', origin: 'manual', status: 'pendiente', do_date: todayStr() })
+    navigate(`/pendientes/${t.id}`)
+  }
+  const guardarRespuesta = async () => {
+    const texto = answer.trim()
+    await save('questions', { ...q, answer: texto, status: 'respondida', answered_by: backend.currentUserName(), answered_at: todayStr() })
+    // Si la llevaba alguien como pendiente, ese pendiente queda hecho con la misma respuesta.
+    if (pendiente && pendiente.status === 'pendiente') await save('todos', { ...pendiente, status: 'hecho', answer: texto, answered_at: todayStr(), done_at: new Date().toISOString(), done_by: backend.currentUserId() })
+  }
   const empezarEdicion = () => { setTexto(q.question); setPilar(q.pillar ?? ''); setProfesional(q.professional); setEditando(true) }
   return (
     <div className="card tight" style={{ marginBottom: '.4rem' }}>
       <div onClick={() => setOpen(!open)} style={{ cursor: 'pointer' }}>
         {q.pillar && <span className="tag gray">{q.pillar}</span>}
+        {pendiente && pendiente.status === 'pendiente' && <span className="tag verde">{quien ? `La lleva ${quien}` : 'En Pendientes'}{pendiente.waiting_since ? ' · esperando respuesta' : ''}</span>}
         {q.question}
         {q.status === 'respondida' && <div className="small" style={{ marginTop: '.3rem' }}><strong>Respuesta:</strong> {q.answer} <span className="muted">({q.answered_by}, {fmtDate(q.answered_at)})</span></div>}
       </div>
@@ -95,7 +112,10 @@ function QuestionItem({ q }: { q: Question }) {
         <div style={{ marginTop: '.5rem' }}>
           <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Respuesta recibida" />
           <div className="row" style={{ marginTop: '.3rem' }}>
-            <button className="btn sm" disabled={!answer.trim()} onClick={() => save('questions', { ...q, answer: answer.trim(), status: 'respondida', answered_by: backend.currentUserName(), answered_at: todayStr() })}>Guardar respuesta</button>
+            <button className="btn sm" disabled={!answer.trim()} onClick={guardarRespuesta}>Guardar respuesta</button>
+            {q.status === 'pendiente' && (pendiente
+              ? <Link className="btn sm secondary" to={`/pendientes/${pendiente.id}`}>Ver el pendiente</Link>
+              : <button className="btn sm secondary" onClick={pasarAPendiente}>➡️ Pasar a pendiente</button>)}
             <button className="btn sm secondary" onClick={empezarEdicion}>✏️ Modificar pregunta</button>
             {q.status === 'respondida' && <button className="btn sm ghost" onClick={() => save('questions', { ...q, status: 'pendiente' })}>Reabrir</button>}
             <button className="btn sm danger" onClick={async () => { if (await confirmar('¿Borrar la pregunta?')) remove('questions', q.id) }}>Borrar</button>

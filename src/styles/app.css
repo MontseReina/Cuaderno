@@ -954,3 +954,16 @@ i.fz { background: #6E7650; } i.ae { background: #D07A4A; } i.pa { background: #
 .peso-hoy-alerta { background: #b8433a; color: #fff; font-weight: 800; border-radius: 8px; padding: .45rem .6rem; text-align: center; }
 .peso-hoy-partida { flex-basis: 100%; font-size: .85rem; display: flex; gap: .4rem; align-items: center; }
 .peso-hoy-partida input { width: auto; }
+
+/* 0.64.0 · Pendientes: etiquetas de estado, profesional y persona; respuesta a la vista en Realizados */
+.pend { margin-bottom: .4rem; cursor: pointer; }
+.pend.hecho { background: #fdfcf9; }
+.pend-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .25rem; }
+.pend-tags .tag { margin-right: 0; }
+.tag.persona { background: var(--primary); color: #fff; font-weight: 700; }
+.pend-titulo { display: block; font-weight: 700; }
+.pend-texto { white-space: pre-line; overflow-wrap: anywhere; }
+.pend-rotulo { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 800; color: var(--muted); margin: 1rem 0 .4rem; }
+.pend-respuesta { background: #f3f7f7; border-radius: 8px; padding: .5rem .6rem; margin: .35rem 0; }
+.pend-respuesta-rotulo { font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--green); }
+.pend .meta { color: var(--muted); font-size: .85rem; }

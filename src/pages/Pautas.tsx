@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { currentPatientId, faltaTabla, remove, save, useRows } from '../store'
-import { GUIDELINE_SOURCES, PROFESSIONALS, type Guideline, type GuidelineSource, type Professional, type Question } from '../store/types'
+import { GUIDELINE_SOURCES, PROFESSIONALS, type Guideline, type GuidelineSource, type Professional, type Question, type Todo } from '../store/types'
 import { todayStr } from '../domain/dates'
 import { confirmar } from '../components/Confirmar'
 
@@ -14,6 +14,11 @@ import { confirmar } from '../components/Confirmar'
 type Entrada =
   | { tipo: 'pauta'; id: string; date: string; orden: string; professional: Professional; g: Guideline }
   | { tipo: 'respuesta'; id: string; date: string; orden: string; professional: Professional; q: Question }
+  | { tipo: 'pendiente'; id: string; date: string; orden: string; professional: Professional; t: Todo }
+
+/** 0.64.0 · Pendientes que entran en el documento: hechos, con profesional y con respuesta. Los que salen de una pregunta
+ *  de «Preguntas al equipo» no, porque esa respuesta ya entra por la pregunta. */
+export const pendienteEnPautas = (t: Todo) => t.status === 'hecho' && !!t.professional && !!t.answer?.trim() && !t.question_id
 
 export function fmtCorta(s?: string | null) {
   if (!s) return 'sin fecha'
@@ -24,16 +29,17 @@ export function fmtCorta(s?: string | null) {
 const fmtLarga = (s: string) => new Date(s + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** Todo el documento, en orden de fecha (lo más antiguo arriba, lo nuevo se añade al final). */
-function juntar(guidelines: Guideline[], questions: Question[]): Entrada[] {
+function juntar(guidelines: Guideline[], questions: Question[], todos: Todo[] = []): Entrada[] {
   return [
     ...guidelines.map((g) => ({ tipo: 'pauta' as const, id: g.id, date: g.date, orden: g.created_at, professional: g.professional, g })),
     ...questions.map((q) => ({ tipo: 'respuesta' as const, id: q.id, date: q.answered_at ?? q.updated_at.slice(0, 10), orden: q.updated_at, professional: q.professional, q })),
+    ...todos.filter(pendienteEnPautas).map((t) => ({ tipo: 'pendiente' as const, id: t.id, date: t.answered_at ?? (t.done_at ?? t.updated_at).slice(0, 10), orden: t.updated_at, professional: t.professional as Professional, t })),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.orden.localeCompare(b.orden))
 }
 
 /** Lo vigente (pautas que se aplican + preguntas respondidas), lo más reciente primero. Lo usa la lista de Seguimiento. */
-export function entradasVigentes(guidelines: Guideline[], questions: Question[]): Entrada[] {
-  return juntar(guidelines.filter((g) => g.active !== false), questions.filter((q) => q.status === 'respondida')).reverse()
+export function entradasVigentes(guidelines: Guideline[], questions: Question[], todos: Todo[] = []): Entrada[] {
+  return juntar(guidelines.filter((g) => g.active !== false), questions.filter((q) => q.status === 'respondida'), todos).reverse()
 }
 
 /** El texto completo de una pauta. Se guarda la primera línea como «title» (para los informes) y el resto como «detail». */
@@ -50,6 +56,7 @@ const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, 
 const palabrasDe = (b: string) => sinTildes(b).split(/\s+/).filter((w) => w.length > 0)
 function textoBuscable(e: Entrada): string {
   if (e.tipo === 'respuesta') return sinTildes(`${e.q.question} ${e.q.answer ?? ''} ${e.q.pillar ?? ''}`)
+  if (e.tipo === 'pendiente') return sinTildes(`${e.t.title} ${e.t.notes ?? ''} ${e.t.answer ?? ''} ${e.t.answered_by ?? ''} ${e.t.pillar ?? ''}`)
   const src = GUIDELINE_SOURCES.find((s) => s.key === e.g.source)?.label ?? ''
   return sinTildes(`${textoDe(e.g)} ${e.g.who ?? ''} ${src} ${e.g.pillar ?? ''}`)
 }
@@ -84,7 +91,8 @@ function Resaltado({ texto, palabras }: { texto: string; palabras?: string[] }) 
 export default function Pautas() {
   const guidelines = useRows('guidelines')
   const questions = useRows('questions', (q) => q.status === 'respondida')
-  const todo = juntar(guidelines, questions)
+  const pendientes = useRows('todos', pendienteEnPautas)
+  const todo = juntar(guidelines, questions, pendientes)
   // Se abre en el especialista con lo último apuntado; si no hay nada, en el primero, como en Preguntas.
   const [prof, setProf] = useState<Professional>(() => todo[todo.length - 1]?.professional ?? PROFESSIONALS[0])
   const falta = faltaTabla('guidelines')
@@ -137,7 +145,7 @@ export default function Pautas() {
           <div className="muted small">
             {doc.length
               ? `Lo que nos ha dicho · ${doc.length} entrada${doc.length > 1 ? 's' : ''} · última del ${fmtLarga(ultima.date)}`
-              : 'Aquí se irá escribiendo lo que nos diga: las respuestas a nuestras preguntas y lo que apuntemos de emails y sesiones.'}
+              : 'Aquí se irá escribiendo lo que nos diga: las respuestas a nuestras preguntas y a los pendientes, y lo que apuntemos de emails y sesiones.'}
           </div>
         </header>
 
@@ -171,6 +179,25 @@ function Parrafo({ e, palabras, onAbrir }: { e: Entrada; palabras?: string[]; on
           <div className="row noprint" style={{ marginTop: '.3rem', gap: '.4rem', flexWrap: 'wrap' }}>
             {onAbrir && <button className="btn sm" onClick={onAbrir}>Abrir el documento de {q.professional}</button>}
             <Link className="btn sm secondary" to="/equipo">Modificar en Preguntas al equipo</Link>
+          </div>
+        )}
+      </section>
+    )
+  }
+
+  if (e.tipo === 'pendiente') {
+    const t = e.t
+    return (
+      <section className="hoja-entrada">
+        <div className="hoja-fecha" onClick={() => setOpen(!open)}>{onAbrir && <span className="hoja-esp">{t.professional} · </span>}{fmtLarga(e.date)} · ☑️ Respuesta a un pendiente{t.answered_by ? ` · ${t.answered_by}` : ''}</div>
+        <div onClick={() => setOpen(!open)}>
+          <p className="hoja-pregunta">«<Resaltado texto={t.title} palabras={palabras} />»</p>
+          <p className="hoja-texto"><Resaltado texto={t.answer ?? ''} palabras={palabras} /></p>
+        </div>
+        {open && (
+          <div className="row noprint" style={{ marginTop: '.3rem', gap: '.4rem', flexWrap: 'wrap' }}>
+            {onAbrir && <button className="btn sm" onClick={onAbrir}>Abrir el documento de {t.professional}</button>}
+            <Link className="btn sm secondary" to={`/pendientes/${t.id}`}>Modificar en Pendientes</Link>
           </div>
         )}
       </section>
